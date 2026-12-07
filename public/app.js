@@ -1,15 +1,16 @@
 (() => {
   const DEFAULT_API_KEY = 'nmr_iFXx9ddtpzVCGlgFDxzlCmd1DDTgWRmM2phHQpu5';
+  const DEFAULT_GOOGLE_CLIENT_ID = '1057801967982-a31v9j6ilukrvb8281jlfieed5bjjgpm.apps.googleusercontent.com';
   const DIRECT_BASE_URL = 'https://api.nomerin.id';
 
-  const savedSession = JSON.parse(localStorage.getItem('zyotp_google_session_v8') || 'null');
-  const savedAccounts = JSON.parse(localStorage.getItem('zyotp_saved_google_accounts_v8') || '[]');
+  const savedSession = JSON.parse(localStorage.getItem('zyotp_google_session_v11') || 'null');
+  const savedAccounts = JSON.parse(localStorage.getItem('zyotp_saved_google_accounts_v11') || '[]');
 
   const state = {
     loggedIn: Boolean(savedSession?.loggedIn),
     googleUser: savedSession?.googleUser || null,
     savedAccounts: Array.isArray(savedAccounts) ? savedAccounts : [],
-    googleClientId: savedSession?.googleClientId || '',
+    googleClientId: savedSession?.googleClientId || DEFAULT_GOOGLE_CLIENT_ID,
     apiKey: savedSession?.apiKey || DEFAULT_API_KEY,
     resolvedMode: 'proxy',
     apiBalance: null,
@@ -32,7 +33,7 @@
 
   function userStorageKey(suffix) {
     const id = state.googleUser?.email || 'guest';
-    return `zyotp_v8_${id}_${suffix}`;
+    return `zyotp_v11_${id}_${suffix}`;
   }
 
   function getUserTopup() {
@@ -192,13 +193,13 @@
   }
 
   function persistSession() {
-    localStorage.setItem('zyotp_google_session_v8', JSON.stringify({
+    localStorage.setItem('zyotp_google_session_v11', JSON.stringify({
       loggedIn: state.loggedIn,
       googleUser: state.googleUser,
       googleClientId: state.googleClientId,
       apiKey: state.apiKey
     }));
-    localStorage.setItem('zyotp_saved_google_accounts_v8', JSON.stringify(state.savedAccounts));
+    localStorage.setItem('zyotp_saved_google_accounts_v11', JSON.stringify(state.savedAccounts));
   }
 
   function updateDisplayedBalance() {
@@ -256,7 +257,14 @@
     el.googleAuthModal.classList.remove('open');
   }
 
-  el.headerOpenLoginBtn.addEventListener('click', openAuthModal);
+  el.headerOpenLoginBtn.addEventListener('click', () => {
+    if (state.savedAccounts.length > 0) {
+      openAuthModal();
+    } else {
+      const clientId = (el.googleClientIdInput?.value.trim() || state.googleClientId || DEFAULT_GOOGLE_CLIENT_ID).trim();
+      redirectToAccountsGoogleCom(clientId);
+    }
+  });
   el.accountOpenModalBtn.addEventListener('click', openAuthModal);
   el.closeAuthModalBtn.addEventListener('click', closeAuthModal);
   el.googleAuthModal.addEventListener('click', (e) => {
@@ -451,40 +459,12 @@
     }
   }
 
-  el.modalGoogleOauthBtn.addEventListener('click', async () => {
-    const clientId = (el.googleClientIdInput.value.trim() || state.googleClientId || '').trim();
-    if (clientId) {
-      state.googleClientId = clientId;
-      persistSession();
-      redirectToAccountsGoogleCom(clientId);
-      return;
-    }
-
-    // Check if Vercel server already has GOOGLE_CLIENT_ID configured in Environment Variables
-    try {
-      const probe = await fetch('/api/auth/google', { redirect: 'manual' });
-      if (probe.type === 'opaqueredirect' || probe.status === 302) {
-        window.location.href = '/api/auth/google';
-        return;
-      }
-    } catch (_) {}
-
-    el.oauthSetupBox.classList.remove('hidden');
-    el.modalClientIdInput.focus();
-    toast('Masukkan Google OAuth Client ID untuk membuka halaman Pilih Akun Google.');
-  });
-
-  el.modalSaveClientBtn.addEventListener('click', () => {
-    const cid = el.modalClientIdInput.value.trim();
-    if (!cid || !cid.includes('.apps.googleusercontent.com')) {
-      toast('Masukkan Google Client ID yang valid (akhiran .apps.googleusercontent.com).');
-      el.modalClientIdInput.focus();
-      return;
-    }
-    state.googleClientId = cid;
-    el.googleClientIdInput.value = cid;
+  el.modalGoogleOauthBtn.addEventListener('click', () => {
+    const clientId = (el.googleClientIdInput?.value.trim() || state.googleClientId || DEFAULT_GOOGLE_CLIENT_ID).trim();
+    state.googleClientId = clientId;
     persistSession();
-    redirectToAccountsGoogleCom(cid);
+    // Always redirect directly to accounts.google.com/o/oauth2/v2/auth without asking for input
+    redirectToAccountsGoogleCom(clientId);
   });
 
   el.saveConfigBtn.addEventListener('click', async () => {
