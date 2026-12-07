@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Nomerin — iOS Liquid Glass OTP</title>
+  <title>ZyOTP — FAST OTP</title>
   <link rel="stylesheet" href="styles.css" />
   <!-- Lenis Smooth Scroll, GSAP, Motion One, Real QR Code Generator & Google Identity Services -->
   <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.min.js" defer></script>
@@ -36,8 +36,8 @@
           </svg>
         </div>
         <div class="brand-titles">
-          <h1>Nomerin</h1>
-          <span id="session-user-badge">Belum Login Google</span>
+          <h1>ZyOTP</h1>
+          <span id="session-user-badge">Login Akun Google</span>
         </div>
       </div>
 
@@ -55,14 +55,14 @@
       </button>
     </header>
 
-    <!-- Google Sign-In Gate Banner when Logged Out -->
+    <!-- Google OAuth Sign-In Gate Banner when Logged Out -->
     <section id="auth-gate-banner" class="glass-squircle-card gsap-stagger">
       <div class="panel-head">
         <div>
           <h2>Masuk dengan Akun Google</h2>
-          <p>Wajib login akun Google agar saldo, riwayat order, dan deposit QRIS tersimpan sinkron.</p>
+          <p>Autentikasi langsung lewat popup/login resmi Akun Google Anda (bukan ketik email manual).</p>
         </div>
-        <span class="pill-tag">Google Auth</span>
+        <span class="pill-tag">Google OAuth</span>
       </div>
 
       <div class="google-auth-actions">
@@ -71,7 +71,7 @@
           <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
             <path d="M21.35 11.1H12v2.98h5.35c-.23 1.48-1.74 4.34-5.35 4.34-3.22 0-5.85-2.67-5.85-5.92s2.63-5.92 5.85-5.92c1.83 0 3.06.78 3.76 1.45l2.56-2.47C16.68 3.98 14.56 3 12 3 7.03 3 3 7.03 3 12s4.03 9 9 9c5.19 0 8.64-3.65 8.64-8.79 0-.59-.06-1.04-.14-1.46z"/>
           </svg>
-          <span>Lanjutkan dengan Akun Google</span>
+          <span>Login dengan Akun Google</span>
         </button>
       </div>
     </section>
@@ -140,7 +140,7 @@
               <span class="meta-hint">Maks. 64 karakter</span>
             </div>
             <div class="pill-input-wrap">
-              <input type="text" id="external-id-input" maxlength="64" placeholder="Contoh: inv-2026-0001" />
+              <input type="text" id="external-id-input" maxlength="64" placeholder="Contoh: zyotp-2026-0001" />
             </div>
           </div>
 
@@ -197,12 +197,12 @@
       </div>
     </section>
 
-    <!-- TAB 3: DEPOSIT QRIS NOMERIN -->
+    <!-- TAB 3: DEPOSIT QRIS ZYOTP -->
     <section id="view-deposit" class="tab-panel">
       <div class="glass-squircle-card">
         <div class="panel-head">
           <div>
-            <h2>Deposit QRIS Nomerin</h2>
+            <h2>Deposit QRIS ZyOTP</h2>
             <p>Masukkan nominal custom untuk membuat kode QRIS standar ISO yang terbaca kamera e-wallet.</p>
           </div>
           <span class="pill-tag">QRIS Valid</span>
@@ -228,7 +228,7 @@
           </div>
 
           <button type="submit" class="spring-btn primary-btn full-width" id="generate-qris-btn">
-            <span>Buat QRIS Nomerin</span>
+            <span>Buat QRIS ZyOTP</span>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
               <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
               <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
@@ -241,13 +241,13 @@
         <!-- Real Scannable QRIS Output Card -->
         <div id="qris-result-box" class="qris-capsule-card hidden">
           <div class="qris-top-meta">
-            <span class="pill-tag" id="qris-invoice-code">INV-NOMERIN</span>
+            <span class="pill-tag" id="qris-invoice-code">INV-ZYOTP</span>
             <span class="meta-hint" id="qris-status-badge">Siap Dipindai</span>
           </div>
 
           <div class="qris-visual-frame" id="qris-qr-holder">
             <div id="qris-rendered-target"></div>
-            <div class="qris-center-badge">QRIS • NOMERIN</div>
+            <div class="qris-center-badge">QRIS • ZYOTP</div>
           </div>
 
           <div class="qris-amount-readout">
@@ -314,15 +314,15 @@
         <div class="panel-head">
           <div>
             <h2>Akun Google &amp; Sesi</h2>
-            <p>Masuk menggunakan akun Google agar saldo, riwayat QRIS, dan konfigurasi tetap tersimpan.</p>
+            <p>Masuk menggunakan Akun Google resmi agar saldo, riwayat QRIS, dan sesi tetap tersimpan.</p>
           </div>
-          <span class="pill-tag" id="auth-state-pill">Terhubung</span>
+          <span class="pill-tag" id="auth-state-pill">Belum Login</span>
         </div>
 
         <!-- Logged-In Google Account Card -->
-        <div id="session-active-card" class="session-capsule-box">
+        <div id="session-active-card" class="session-capsule-box hidden">
           <div class="google-profile-strip">
-            <div class="google-avatar-circle" id="profile-avatar-circle">G</div>
+            <div class="google-avatar-circle" id="profile-avatar-circle">Z</div>
             <div class="google-profile-meta">
               <strong id="session-account-label">Pengguna Google</strong>
               <span id="session-email-label">akun@gmail.com</span>
@@ -344,23 +344,17 @@
           </div>
         </div>
 
-        <!-- Google Login & API Configuration -->
-        <form id="login-form" class="form-stack" autocomplete="off">
+        <!-- Google OAuth Sign-In Controls (No manual email typing required) -->
+        <div class="form-stack">
           <div class="field-group">
-            <label>Masuk Cepat Akun Google</label>
+            <label>Autentikasi Akun Google</label>
+            <div id="g_id_signin_account_container" class="google-btn-slot"></div>
             <button type="button" class="spring-btn primary-btn full-width" id="account-google-login-btn">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M21.35 11.1H12v2.98h5.35c-.23 1.48-1.74 4.34-5.35 4.34-3.22 0-5.85-2.67-5.85-5.92s2.63-5.92 5.85-5.92c1.83 0 3.06.78 3.76 1.45l2.56-2.47C16.68 3.98 14.56 3 12 3 7.03 3 3 7.03 3 12s4.03 9 9 9c5.19 0 8.64-3.65 8.64-8.79 0-.59-.06-1.04-.14-1.46z"/>
               </svg>
-              <span>Masuk dengan Google</span>
+              <span>Login dengan Akun Google</span>
             </button>
-          </div>
-
-          <div class="field-group">
-            <label for="google-email-manual">Email Akun Google</label>
-            <div class="pill-input-wrap">
-              <input type="email" id="google-email-manual" placeholder="nama@gmail.com" required />
-            </div>
           </div>
 
           <div class="field-group">
@@ -371,16 +365,16 @@
           </div>
 
           <div class="field-group">
-            <label for="login-apikey-input">API Key Nomerin</label>
+            <label for="login-apikey-input">API Key ZyOTP / Nomerin</label>
             <div class="pill-input-wrap">
-              <input type="password" id="login-apikey-input" value="nmr_iFXx9ddtpzVCGlgFDxzlCmd1DDTgWRmM2phHQpu5" required />
+              <input type="password" id="login-apikey-input" value="nmr_iFXx9ddtpzVCGlgFDxzlCmd1DDTgWRmM2phHQpu5" />
             </div>
           </div>
 
-          <button type="submit" class="spring-btn ghost-btn full-width" id="login-submit-btn">
-            <span>Simpan Sesi Google &amp; Sinkronkan</span>
+          <button type="button" class="spring-btn ghost-btn full-width" id="save-config-btn">
+            <span>Simpan Konfigurasi</span>
           </button>
-        </form>
+        </div>
       </div>
     </section>
 
