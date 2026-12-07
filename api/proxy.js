@@ -1,4 +1,4 @@
-const API_KEY = process.env.NOMERIN_API_KEY || 'nmr_iFXx9ddtpzVCGlgFDxzlCmd1DDTgWRmM2phHQpu5';
+const API_KEY = process.env.NOMERIN_API_KEY || '';
 const BASE_URL = process.env.NOMERIN_BASE_URL || 'https://api.nomerin.id';
 
 module.exports = async (req, res) => {
@@ -27,8 +27,9 @@ module.exports = async (req, res) => {
     const qs = forwardParams.toString();
     const targetUrl = `${BASE_URL}/v1/${subPath}${qs ? `?${qs}` : ''}`;
 
+    const authHeader = req.headers['authorization'] || (API_KEY ? `Bearer ${API_KEY}` : '');
     const headers = {
-      'Authorization': `Bearer ${API_KEY}`,
+      ...(authHeader ? { 'Authorization': authHeader } : {}),
       'Accept': 'application/json'
     };
 
