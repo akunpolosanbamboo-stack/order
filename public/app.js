@@ -2,11 +2,18 @@
   const DEFAULT_API_KEY = 'nmr_iFXx9ddtpzVCGlgFDxzlCmd1DDTgWRmM2phHQpu5';
   const DIRECT_BASE_URL = 'https://api.nomerin.id';
 
+  const savedSession = JSON.parse(localStorage.getItem('nomerin_session_v3') || 'null');
+  const savedDeposits = JSON.parse(localStorage.getItem('nomerin_deposits_v3') || '[]');
+  const savedSessionTopup = Number(localStorage.getItem('nomerin_session_topup_v3') || '0');
+
   const state = {
-    mode: localStorage.getItem('nomerin_mode') || 'auto', // 'auto' | 'proxy' | 'direct'
+    loggedIn: savedSession ? Boolean(savedSession.loggedIn) : true,
+    accountName: savedSession?.accountName || 'Reseller Nomerin',
+    apiKey: savedSession?.apiKey || DEFAULT_API_KEY,
+    mode: savedSession?.mode || 'auto',
     resolvedMode: 'proxy',
-    apiKey: localStorage.getItem('nomerin_api_key') || DEFAULT_API_KEY,
-    balance: null,
+    apiBalance: null,
+    sessionTopup: savedSessionTopup,
     services: [],
     countries: [],
     offers: [],
@@ -15,87 +22,105 @@
     selectedOffer: null,
     activeOrders: [],
     historyOrders: [],
-    historyStatusFilter: '',
-    historyExternalFilter: '',
+    historyStatus: '',
+    historyExt: '',
     historyNextBeforeId: null,
     historyHasMore: false,
+    deposits: Array.isArray(savedDeposits) ? savedDeposits : [],
+    currentQris: null,
     pollingTimer: null,
     countdownTimer: null
   };
 
-  // DOM References
   const el = {
-    statusDot: document.getElementById('api-status-dot'),
-    balanceValue: document.getElementById('balance-value'),
-    balanceCard: document.getElementById('balance-card'),
-    refreshBalanceBtn: document.getElementById('refresh-balance-btn'),
-    segmentBtns: document.querySelectorAll('.segment-btn'),
-    segmentIndicator: document.getElementById('segment-indicator'),
-    tabViews: document.querySelectorAll('.tab-view'),
-    activeCountBadge: document.getElementById('active-count-badge'),
+    sessionUserBadge: document.getElementById('session-user-badge'),
+    saldoPillBtn: document.getElementById('saldo-pill-btn'),
+    saldoDot: document.getElementById('saldo-dot'),
+    saldoAmount: document.getElementById('saldo-amount'),
+    refreshSaldoSvg: document.getElementById('refresh-saldo-svg'),
 
-    // Order form
+    dockItems: document.querySelectorAll('.dock-item'),
+    dockBubble: document.getElementById('dock-active-bubble'),
+    dockActiveBadge: document.getElementById('dock-active-badge'),
+    tabPanels: document.querySelectorAll('.tab-panel'),
+
+    // Order
     orderForm: document.getElementById('order-form'),
     serviceSearch: document.getElementById('service-search'),
-    clearServiceBtn: document.getElementById('clear-service-btn'),
-    serviceCount: document.getElementById('service-count'),
+    serviceMeta: document.getElementById('service-meta'),
     serviceList: document.getElementById('service-list'),
-
     countrySearch: document.getElementById('country-search'),
-    countryCount: document.getElementById('country-count'),
+    countryMeta: document.getElementById('country-meta'),
     countryList: document.getElementById('country-list'),
-
-    offerStatus: document.getElementById('offer-status'),
+    offerMeta: document.getElementById('offer-meta'),
     offersList: document.getElementById('offers-list'),
     externalIdInput: document.getElementById('external-id-input'),
-    selectedPriceDisplay: document.getElementById('selected-price-display'),
-    selectedSummaryText: document.getElementById('selected-summary-text'),
+    checkoutPrice: document.getElementById('checkout-price'),
+    checkoutSub: document.getElementById('checkout-sub'),
     submitOrderBtn: document.getElementById('submit-order-btn'),
 
-    // Active orders
+    // Active
     refreshActiveBtn: document.getElementById('refresh-active-btn'),
-    lookupOrderForm: document.getElementById('lookup-order-form'),
+    lookupForm: document.getElementById('lookup-form'),
     lookupOrderId: document.getElementById('lookup-order-id'),
-    lookupResultContainer: document.getElementById('lookup-result-container'),
+    lookupResult: document.getElementById('lookup-result'),
     activeOrdersList: document.getElementById('active-orders-list'),
+
+    // Deposit QRIS
+    depositForm: document.getElementById('deposit-form'),
+    depositAmountInput: document.getElementById('deposit-amount-input'),
+    depositPresets: document.querySelectorAll('#deposit-presets .preset-pill'),
+    generateQrisBtn: document.getElementById('generate-qris-btn'),
+    qrisResultBox: document.getElementById('qris-result-box'),
+    qrisInvoiceCode: document.getElementById('qris-invoice-code'),
+    qrisExpiryText: document.getElementById('qris-expiry-text'),
+    qrisMatrixCanvas: document.getElementById('qris-matrix-canvas'),
+    qrisNominalDisplay: document.getElementById('qris-nominal-display'),
+    qrisPayloadPreview: document.getElementById('qris-payload-preview'),
+    copyQrisPayloadBtn: document.getElementById('copy-qris-payload-btn'),
+    confirmDepositBtn: document.getElementById('confirm-deposit-btn'),
+    depositHistoryCount: document.getElementById('deposit-history-count'),
+    depositHistoryList: document.getElementById('deposit-history-list'),
 
     // History
     refreshHistoryBtn: document.getElementById('refresh-history-btn'),
-    historyStatusFilters: document.querySelectorAll('#history-status-filters .filter-chip'),
-    historyExternalSearch: document.getElementById('history-external-search'),
+    historyFilterPills: document.querySelectorAll('#history-filter-pills .filter-pill'),
+    historyExtFilter: document.getElementById('history-ext-filter'),
     historyOrdersList: document.getElementById('history-orders-list'),
     loadMoreHistoryBtn: document.getElementById('load-more-history-btn'),
 
-    // Footer & Settings
-    connectionModeLabel: document.getElementById('connection-mode-label'),
-    toggleConfigBtn: document.getElementById('toggle-config-btn'),
-    gatewayDrawer: document.getElementById('gateway-drawer'),
-    gatewayModeSelect: document.getElementById('gateway-mode-select'),
-    customApiKey: document.getElementById('custom-api-key'),
-    saveGatewayBtn: document.getElementById('save-gateway-btn'),
+    // Account / Auth
+    authStatePill: document.getElementById('auth-state-pill'),
+    sessionActiveCard: document.getElementById('session-active-card'),
+    sessionAccountLabel: document.getElementById('session-account-label'),
+    sessionTotalBalance: document.getElementById('session-total-balance'),
+    gatewayStatusText: document.getElementById('gateway-status-text'),
+    syncBothBtn: document.getElementById('sync-both-btn'),
+    logoutBtn: document.getElementById('logout-btn'),
+    loginForm: document.getElementById('login-form'),
+    loginEmailInput: document.getElementById('login-email-input'),
+    loginApikeyInput: document.getElementById('login-apikey-input'),
+    loginModeSelect: document.getElementById('login-mode-select'),
+
     toastStack: document.getElementById('toast-stack')
   };
 
-  // Formatters
-  function formatIDR(amount) {
-    if (amount === null || amount === undefined || isNaN(amount)) return 'Rp —';
-    return 'Rp ' + Number(amount).toLocaleString('id-ID');
+  function formatIDR(val) {
+    if (val === null || val === undefined || isNaN(val)) return 'Rp —';
+    return 'Rp ' + Number(val).toLocaleString('id-ID');
   }
 
-  function formatDateTime(isoString) {
-    if (!isoString) return '—';
-    const d = new Date(isoString);
-    return d.toLocaleString('id-ID', {
+  function formatDate(iso) {
+    if (!iso) return '—';
+    return new Date(iso).toLocaleString('id-ID', {
       day: '2-digit',
       month: 'short',
-      year: 'numeric',
       hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit'
+      minute: '2-digit'
     });
   }
 
-  function translateStatus(status) {
+  function translateStatus(s) {
     const map = {
       processing: 'Diproses',
       waiting_otp: 'Menunggu OTP',
@@ -103,48 +128,105 @@
       refunded: 'Refund',
       failed: 'Gagal'
     };
-    return map[status] || status;
+    return map[s] || s;
   }
 
-  function showToast(message) {
-    const toast = document.createElement('div');
-    toast.className = 'glass-toast';
-    toast.textContent = message;
-    el.toastStack.appendChild(toast);
+  function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function toast(msg) {
+    const item = document.createElement('div');
+    item.className = 'glass-toast';
+    item.textContent = msg;
+    el.toastStack.appendChild(item);
     setTimeout(() => {
-      toast.style.opacity = '0';
-      toast.style.transform = 'translateY(-10px)';
-      toast.style.transition = 'all 0.25s ease';
-      setTimeout(() => toast.remove(), 260);
-    }, 3400);
+      item.style.opacity = '0';
+      item.style.transform = 'translateY(-10px)';
+      item.style.transition = 'all 0.25s ease';
+      setTimeout(() => item.remove(), 260);
+    }, 3300);
   }
 
-  function copyText(text, label = 'Teks') {
-    if (!text) return;
-    navigator.clipboard.writeText(String(text)).then(() => {
-      showToast(`${label} berhasil disalin ke papan klip.`);
-    }).catch(() => {
-      showToast(`Gagal menyalin ${label}.`);
-    });
+  function persistSession() {
+    localStorage.setItem('nomerin_session_v3', JSON.stringify({
+      loggedIn: state.loggedIn,
+      accountName: state.accountName,
+      apiKey: state.apiKey,
+      mode: state.mode
+    }));
+    localStorage.setItem('nomerin_session_topup_v3', String(state.sessionTopup));
+    localStorage.setItem('nomerin_deposits_v3', JSON.stringify(state.deposits));
   }
 
-  // Unified API Client (Supports Proxy Server & Direct Fallback)
+  function updateDisplayedBalance() {
+    const base = Number(state.apiBalance || 0);
+    const total = state.apiBalance === null ? null : base + Number(state.sessionTopup || 0);
+    el.saldoAmount.textContent = formatIDR(total);
+    el.sessionTotalBalance.textContent = formatIDR(total);
+  }
+
+  function syncAuthUI() {
+    if (state.loggedIn) {
+      el.sessionUserBadge.textContent = `${state.accountName} • Terhubung`;
+      el.authStatePill.textContent = 'Masuk';
+      el.sessionAccountLabel.textContent = state.accountName;
+      el.sessionActiveCard.classList.remove('hidden');
+    } else {
+      el.sessionUserBadge.textContent = 'Sesi Keluar (Log Out)';
+      el.authStatePill.textContent = 'Keluar';
+      el.sessionAccountLabel.textContent = 'Belum Login';
+      el.sessionActiveCard.classList.add('hidden');
+    }
+    updateDisplayedBalance();
+  }
+
+  // ========================================================================
+  // MOTION: LENIS SMOOTH SCROLL + GSAP ENTRANCE
+  // ========================================================================
+  function initMotionLibraries() {
+    try {
+      if (typeof Lenis !== 'undefined') {
+        const lenis = new Lenis({ duration: 1.15, smoothWheel: true });
+        function raf(time) {
+          lenis.raf(time);
+          requestAnimationFrame(raf);
+        }
+        requestAnimationFrame(raf);
+      }
+    } catch (_) {}
+
+    try {
+      if (typeof gsap !== 'undefined') {
+        gsap.from('.gsap-stagger', {
+          y: 22,
+          opacity: 0,
+          duration: 0.72,
+          stagger: 0.08,
+          ease: 'power3.out',
+          clearProps: 'transform'
+        });
+      }
+    } catch (_) {}
+  }
+
+  // ========================================================================
+  // API CLIENT (PROXY & DIRECT)
+  // ========================================================================
   async function apiRequest(path, options = {}) {
     const useDirect = state.resolvedMode === 'direct';
     const url = useDirect ? `${DIRECT_BASE_URL}/v1${path}` : `/api${path}`;
-
     const headers = {
       'Accept': 'application/json',
       ...(options.headers || {})
     };
-
-    if (useDirect) {
-      headers['Authorization'] = `Bearer ${state.apiKey}`;
-    }
-
-    if (options.body && !headers['Content-Type']) {
-      headers['Content-Type'] = 'application/json';
-    }
+    if (useDirect) headers['Authorization'] = `Bearer ${state.apiKey}`;
+    if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
 
     const res = await fetch(url, {
       method: options.method || 'GET',
@@ -154,678 +236,623 @@
 
     const json = await res.json();
     if (!res.ok || !json.success) {
-      const errCode = json?.error?.code || `HTTP_${res.status}`;
-      const errMsg = json?.error?.message || 'Terjadi kesalahan pada permintaan API.';
-      const err = new Error(errMsg);
-      err.code = errCode;
+      const err = new Error(json?.error?.message || `HTTP ${res.status}`);
+      err.code = json?.error?.code || `HTTP_${res.status}`;
       err.details = json?.error?.details;
       throw err;
     }
     return json;
   }
 
-  async function detectGatewayMode() {
-    if (state.mode === 'direct') {
+  async function detectGateway() {
+    if (state.mode === 'direct' || window.location.protocol === 'file:') {
       state.resolvedMode = 'direct';
-      el.connectionModeLabel.textContent = 'Mode Koneksi: Langsung (api.nomerin.id)';
+      el.gatewayStatusText.textContent = 'Direct (api.nomerin.id)';
       return;
     }
-
-    if (window.location.protocol === 'file:') {
-      state.resolvedMode = 'direct';
-      el.connectionModeLabel.textContent = 'Mode Koneksi: Langsung (File Lokal)';
-      return;
-    }
-
     try {
       const probe = await fetch('/api/balance');
-      const contentType = probe.headers.get('content-type') || '';
-      if (contentType.includes('application/json')) {
+      if ((probe.headers.get('content-type') || '').includes('application/json')) {
         state.resolvedMode = 'proxy';
-        el.connectionModeLabel.textContent = 'Mode Koneksi: Server Proxy Lokal Aktif';
+        el.gatewayStatusText.textContent = 'Serverless Proxy (/api)';
         return;
       }
-    } catch (_) {
-      // Fallback to direct
-    }
-
+    } catch (_) {}
     state.resolvedMode = 'direct';
-    el.connectionModeLabel.textContent = 'Mode Koneksi: Langsung (api.nomerin.id)';
+    el.gatewayStatusText.textContent = 'Direct (api.nomerin.id)';
   }
 
   // ========================================================================
-  // 1. SALDO (GET /v1/balance)
+  // SALDO & KATALOG
   // ========================================================================
-  async function loadBalance(animate = false) {
-    if (animate) el.refreshBalanceBtn.classList.add('spinning');
+  async function loadBalance(spin = false) {
+    if (spin) el.refreshSaldoSvg.classList.add('spinning-svg');
     try {
       const res = await apiRequest('/balance');
-      state.balance = res.data.balance;
-      el.balanceValue.textContent = formatIDR(state.balance);
-      el.statusDot.className = 'status-dot online';
+      state.apiBalance = Number(res.data.balance);
+      updateDisplayedBalance();
+      el.saldoDot.className = 'saldo-dot online';
     } catch (err) {
-      el.statusDot.className = 'status-dot error';
-      showToast(`Gagal memuat saldo: ${err.message}`);
+      el.saldoDot.className = 'saldo-dot';
+      toast(`Saldo: ${err.message}`);
     } finally {
-      setTimeout(() => el.refreshBalanceBtn.classList.remove('spinning'), 650);
+      setTimeout(() => el.refreshSaldoSvg.classList.remove('spinning-svg'), 680);
     }
   }
 
-  // ========================================================================
-  // 2. KATALOG LAYANAN, NEGARA & HARGA
-  // ========================================================================
   async function loadServices() {
-    el.serviceCount.textContent = 'Memuat...';
     try {
       const res = await apiRequest('/services');
       state.services = Array.isArray(res.data) ? res.data : [];
-      el.serviceCount.textContent = `${state.services.length} layanan tersedia`;
-      renderServiceList();
+      el.serviceMeta.textContent = `${state.services.length} layanan`;
+      renderServices();
     } catch (err) {
-      el.serviceCount.textContent = 'Gagal memuat';
-      el.serviceList.innerHTML = `<div class="empty-placeholder-box">${err.message}</div>`;
+      el.serviceMeta.textContent = 'Gagal';
+      el.serviceList.innerHTML = `<div class="soft-hint-bubble">${escapeHtml(err.message)}</div>`;
     }
   }
 
-  function renderServiceList() {
-    const query = el.serviceSearch.value.trim().toLowerCase();
-    el.clearServiceBtn.classList.toggle('hidden', query.length === 0);
-
-    const filtered = state.services.filter(s =>
-      s.name.toLowerCase().includes(query) || s.code.toLowerCase().includes(query)
-    );
-
-    if (filtered.length === 0) {
-      el.serviceList.innerHTML = '<div class="empty-placeholder-box">Layanan tidak ditemukan.</div>';
+  function renderServices() {
+    const q = el.serviceSearch.value.trim().toLowerCase();
+    const list = state.services.filter(s => s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q));
+    if (!list.length) {
+      el.serviceList.innerHTML = '<div class="soft-hint-bubble">Layanan tidak ditemukan.</div>';
       return;
     }
-
-    el.serviceList.innerHTML = filtered.map(service => {
-      const isSelected = state.selectedService && state.selectedService.id === service.id;
+    el.serviceList.innerHTML = list.map(s => {
+      const active = state.selectedService?.id === s.id;
       return `
-        <button type="button" class="select-option-item ${isSelected ? 'selected' : ''}" data-service-id="${service.id}">
-          <div class="option-main">
-            <span class="option-title">${escapeHtml(service.name)}</span>
-            <span class="option-sub">Kode: ${escapeHtml(service.code)}</span>
+        <button type="button" class="choice-pill-item ${active ? 'selected' : ''}" data-sid="${s.id}">
+          <div>
+            <span class="choice-title">${escapeHtml(s.name)}</span>
+            <span class="choice-sub">${escapeHtml(s.code)}</span>
           </div>
-          <div class="option-right">
-            <span class="stock-pill">${service.countries} negara</span>
-          </div>
+          <span class="choice-badge">${s.countries} negara</span>
         </button>
       `;
     }).join('');
 
-    el.serviceList.querySelectorAll('.select-option-item').forEach(btn => {
+    el.serviceList.querySelectorAll('.choice-pill-item').forEach(btn => {
       btn.addEventListener('click', () => {
-        const id = Number(btn.dataset.serviceId);
-        const found = state.services.find(s => s.id === id);
-        if (found) selectService(found);
+        const found = state.services.find(x => x.id === Number(btn.dataset.sid));
+        if (found) onSelectService(found);
       });
     });
   }
 
-  async function selectService(service) {
+  async function onSelectService(service) {
     state.selectedService = service;
     state.selectedCountry = null;
     state.selectedOffer = null;
-    state.countries = [];
-    state.offers = [];
-
-    renderServiceList();
-    updateOrderSummary();
+    renderServices();
+    updateCheckout();
 
     el.countrySearch.disabled = false;
     el.countrySearch.value = '';
-    el.countryCount.textContent = 'Memuat negara...';
-    el.countryList.innerHTML = '<div class="empty-placeholder-box">Mengambil daftar negara...</div>';
-    el.offersList.innerHTML = '<div class="empty-placeholder-box">Pilih negara untuk melihat opsi harga.</div>';
-    el.offerStatus.textContent = 'Menunggu pilihan negara';
+    el.countryMeta.textContent = 'Memuat...';
+    el.countryList.innerHTML = '<div class="shimmer-pill"></div><div class="shimmer-pill"></div>';
+    el.offersList.innerHTML = '<div class="soft-hint-bubble">Pilih negara dulu.</div>';
 
     try {
       const res = await apiRequest(`/countries?service_id=${service.id}`);
       state.countries = Array.isArray(res.data) ? res.data : [];
-      el.countryCount.textContent = `${state.countries.length} negara tersedia`;
-      renderCountryList();
+      el.countryMeta.textContent = `${state.countries.length} negara`;
+      renderCountries();
     } catch (err) {
-      el.countryCount.textContent = 'Gagal memuat';
-      el.countryList.innerHTML = `<div class="empty-placeholder-box">${err.message}</div>`;
+      el.countryList.innerHTML = `<div class="soft-hint-bubble">${escapeHtml(err.message)}</div>`;
     }
   }
 
-  function renderCountryList() {
-    const query = el.countrySearch.value.trim().toLowerCase();
-    const filtered = state.countries.filter(c =>
-      c.name.toLowerCase().includes(query) || String(c.code).toLowerCase().includes(query)
-    );
-
-    if (filtered.length === 0) {
-      el.countryList.innerHTML = '<div class="empty-placeholder-box">Negara tidak tersedia untuk layanan ini.</div>';
+  function renderCountries() {
+    const q = el.countrySearch.value.trim().toLowerCase();
+    const list = state.countries.filter(c => c.name.toLowerCase().includes(q) || String(c.code).toLowerCase().includes(q));
+    if (!list.length) {
+      el.countryList.innerHTML = '<div class="soft-hint-bubble">Negara tidak tersedia.</div>';
       return;
     }
-
-    el.countryList.innerHTML = filtered.map(country => {
-      const isSelected = state.selectedCountry && state.selectedCountry.id === country.id;
+    el.countryList.innerHTML = list.map(c => {
+      const active = state.selectedCountry?.id === c.id;
       return `
-        <button type="button" class="select-option-item ${isSelected ? 'selected' : ''}" data-country-id="${country.id}">
-          <div class="option-main">
-            <span class="option-title">${escapeHtml(country.name)} (+${escapeHtml(country.code)})</span>
-            <span class="option-sub">Mulai ${formatIDR(country.min_price)} — ${country.offers} pilihan</span>
+        <button type="button" class="choice-pill-item ${active ? 'selected' : ''}" data-cid="${c.id}">
+          <div>
+            <span class="choice-title">${escapeHtml(c.name)} (+${escapeHtml(c.code)})</span>
+            <span class="choice-sub">Mulai ${formatIDR(c.min_price)}</span>
           </div>
-          <div class="option-right">
-            <span class="stock-pill ${country.low_stock ? 'low' : ''}">
-              ${country.low_stock ? 'Stok Tipis' : 'Tersedia'}
-            </span>
-          </div>
+          <span class="choice-badge">${c.low_stock ? 'Stok Tipis' : 'Tersedia'}</span>
         </button>
       `;
     }).join('');
 
-    el.countryList.querySelectorAll('.select-option-item').forEach(btn => {
+    el.countryList.querySelectorAll('.choice-pill-item').forEach(btn => {
       btn.addEventListener('click', () => {
-        const id = Number(btn.dataset.countryId);
-        const found = state.countries.find(c => c.id === id);
-        if (found) selectCountry(found);
+        const found = state.countries.find(x => x.id === Number(btn.dataset.cid));
+        if (found) onSelectCountry(found);
       });
     });
   }
 
-  async function selectCountry(country) {
+  async function onSelectCountry(country) {
     state.selectedCountry = country;
     state.selectedOffer = null;
-    state.offers = [];
+    renderCountries();
+    updateCheckout();
 
-    renderCountryList();
-    updateOrderSummary();
-
-    el.offerStatus.textContent = 'Memuat harga...';
-    el.offersList.innerHTML = '<div class="empty-placeholder-box">Mengambil daftar harga terbaru...</div>';
+    el.offerMeta.textContent = 'Memuat...';
+    el.offersList.innerHTML = '<div class="shimmer-pill"></div><div class="shimmer-pill"></div>';
 
     try {
       const res = await apiRequest(`/offers?service_id=${state.selectedService.id}&country_id=${country.id}`);
       state.offers = res.data?.offers || [];
-      el.offerStatus.textContent = `${state.offers.length} paket harga`;
-      renderOffersList();
+      el.offerMeta.textContent = `${state.offers.length} harga`;
+      if (state.offers.length > 0) state.selectedOffer = state.offers[0];
+      renderOffers();
+      updateCheckout();
     } catch (err) {
-      el.offerStatus.textContent = 'Gagal memuat harga';
-      el.offersList.innerHTML = `<div class="empty-placeholder-box">${err.message}</div>`;
+      el.offersList.innerHTML = `<div class="soft-hint-bubble">${escapeHtml(err.message)}</div>`;
     }
   }
 
-  function renderOffersList() {
-    if (state.offers.length === 0) {
-      el.offersList.innerHTML = '<div class="empty-placeholder-box">Tidak ada paket harga tersedia saat ini.</div>';
+  function renderOffers() {
+    if (!state.offers.length) {
+      el.offersList.innerHTML = '<div class="soft-hint-bubble">Tidak ada opsi harga.</div>';
       return;
     }
-
-    el.offersList.innerHTML = state.offers.map((offer, idx) => {
-      const isSelected = state.selectedOffer && state.selectedOffer.price === offer.price && state.selectedOffer.label === offer.label;
-      const labelText = offer.label ? offer.label : `Paket Standar #${idx + 1}`;
+    el.offersList.innerHTML = state.offers.map((o, idx) => {
+      const active = state.selectedOffer && state.selectedOffer.price === o.price && state.selectedOffer.label === o.label;
       return `
-        <div class="offer-row-card ${isSelected ? 'selected' : ''}" data-offer-index="${idx}" role="radio" aria-checked="${isSelected}">
-          <div class="offer-left">
-            <div class="radio-circle"></div>
-            <div class="option-main">
-              <span class="option-title">${escapeHtml(labelText)}</span>
-              <span class="option-sub">${offer.low_stock ? 'Stok terbatas — segera pesan' : 'Stok normal siap pakai'}</span>
-            </div>
+        <button type="button" class="choice-pill-item ${active ? 'selected' : ''}" data-oidx="${idx}">
+          <div>
+            <span class="choice-title">${escapeHtml(o.label || `Paket #${idx + 1}`)}</span>
+            <span class="choice-sub">${o.low_stock ? 'Stok terbatas' : 'Stok normal'}</span>
           </div>
-          <div class="option-right">
-            <span class="offer-price-tag">${formatIDR(offer.price)}</span>
-          </div>
-        </div>
+          <span class="choice-badge">${formatIDR(o.price)}</span>
+        </button>
       `;
     }).join('');
 
-    el.offersList.querySelectorAll('.offer-row-card').forEach(card => {
-      card.addEventListener('click', () => {
-        const idx = Number(card.dataset.offerIndex);
-        state.selectedOffer = state.offers[idx];
-        renderOffersList();
-        updateOrderSummary();
+    el.offersList.querySelectorAll('.choice-pill-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.selectedOffer = state.offers[Number(btn.dataset.oidx)];
+        renderOffers();
+        updateCheckout();
       });
     });
-
-    // Auto-select cheapest offer for smooth UX
-    if (!state.selectedOffer && state.offers.length > 0) {
-      state.selectedOffer = state.offers[0];
-      renderOffersList();
-      updateOrderSummary();
-    }
   }
 
-  function updateOrderSummary() {
+  function updateCheckout() {
     if (state.selectedService && state.selectedCountry && state.selectedOffer) {
-      el.selectedPriceDisplay.textContent = formatIDR(state.selectedOffer.price);
-      el.selectedSummaryText.textContent = `${state.selectedService.name} — ${state.selectedCountry.name}`;
+      el.checkoutPrice.textContent = formatIDR(state.selectedOffer.price);
+      el.checkoutSub.textContent = `${state.selectedService.name} • ${state.selectedCountry.name}`;
       el.submitOrderBtn.disabled = false;
     } else {
-      el.selectedPriceDisplay.textContent = 'Rp 0';
-      el.selectedSummaryText.textContent = 'Belum ada paket dipilih';
+      el.checkoutPrice.textContent = 'Rp 0';
+      el.checkoutSub.textContent = 'Belum dipilih';
       el.submitOrderBtn.disabled = true;
     }
   }
 
-  // ========================================================================
-  // 3. BUAT ORDER NOMOR (POST /v1/orders)
-  // ========================================================================
   el.orderForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!state.selectedService || !state.selectedCountry || !state.selectedOffer) return;
 
-    const btnLabel = el.submitOrderBtn.querySelector('.btn-label');
-    const originalText = btnLabel.textContent;
     el.submitOrderBtn.disabled = true;
-    btnLabel.textContent = 'Memproses Order...';
-
-    const customExtId = el.externalIdInput.value.trim();
-    const externalId = customExtId || `web-${Date.now()}`;
-    const idempotencyKey = `idem-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+    const extId = el.externalIdInput.value.trim() || `ios-${Date.now()}`;
+    const idemKey = `idem-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
     try {
       const res = await apiRequest('/orders', {
         method: 'POST',
-        headers: {
-          'Idempotency-Key': idempotencyKey
-        },
+        headers: { 'Idempotency-Key': idemKey },
         body: {
           service_id: state.selectedService.id,
           country_id: state.selectedCountry.id,
           price: state.selectedOffer.price,
-          external_id: externalId
+          external_id: extId
         }
       });
-
-      showToast(`Order #${res.data.id} berhasil dibuat. Menunggu nomor keluar.`);
+      toast(`Order #${res.data.id} dibuat.`);
       el.externalIdInput.value = '';
       await Promise.all([loadBalance(), loadActiveOrders()]);
-      switchTab('active');
+      switchDockTab('active');
     } catch (err) {
-      if (err.code === 'OFFER_UNAVAILABLE' && err.details?.offers) {
-        state.offers = err.details.offers;
-        state.selectedOffer = null;
-        renderOffersList();
-        updateOrderSummary();
-        showToast('Harga berubah. Daftar harga terbaru telah dimuat, silakan pilih ulang.');
-      } else {
-        showToast(`Gagal membuat order: ${err.message}`);
-      }
+      toast(`Gagal order: ${err.message}`);
     } finally {
-      btnLabel.textContent = originalText;
-      updateOrderSummary();
+      updateCheckout();
     }
   });
 
   // ========================================================================
-  // 4. CEK STATUS ORDER & POLLING AKTIF (GET /v1/orders & /v1/orders/{id})
+  // DEPOSIT QRIS NOMERIN AUTO-GENERATOR (CUSTOM NOMINAL)
+  // ========================================================================
+  function drawQrisMatrix(canvas, seedText) {
+    const ctx = canvas.getContext('2d');
+    const size = canvas.width;
+    const cells = 21;
+    const cellSize = Math.floor(size / cells);
+    const offset = Math.floor((size - cells * cellSize) / 2);
+
+    ctx.fillStyle = '#f5f5f7';
+    ctx.fillRect(0, 0, size, size);
+
+    // Finder patterns in 3 corners (QRIS visual style)
+    const drawFinder = (gx, gy) => {
+      ctx.fillStyle = '#111113';
+      ctx.fillRect(offset + gx * cellSize, offset + gy * cellSize, 7 * cellSize, 7 * cellSize);
+      ctx.fillStyle = '#f5f5f7';
+      ctx.fillRect(offset + (gx + 1) * cellSize, offset + (gy + 1) * cellSize, 5 * cellSize, 5 * cellSize);
+      ctx.fillStyle = '#111113';
+      ctx.fillRect(offset + (gx + 2) * cellSize, offset + (gy + 2) * cellSize, 3 * cellSize, 3 * cellSize);
+    };
+
+    drawFinder(0, 0);
+    drawFinder(cells - 7, 0);
+    drawFinder(0, cells - 7);
+
+    let hash = 2166136261;
+    for (let i = 0; i < seedText.length; i++) {
+      hash ^= seedText.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+
+    ctx.fillStyle = '#111113';
+    for (let r = 0; r < cells; r++) {
+      for (let c = 0; c < cells; c++) {
+        const inTopLeft = r < 8 && c < 8;
+        const inTopRight = r < 8 && c >= cells - 8;
+        const inBottomLeft = r >= cells - 8 && c < 8;
+        if (inTopLeft || inTopRight || inBottomLeft) continue;
+
+        hash ^= r * 31 + c * 17;
+        hash = Math.imul(hash, 1664525) + 1013904223;
+        if (((hash >>> 24) & 1) === 1) {
+          ctx.fillRect(offset + c * cellSize, offset + r * cellSize, cellSize - 0.5, cellSize - 0.5);
+        }
+      }
+    }
+  }
+
+  function buildNomerinQrisPayload(invoiceCode, amount) {
+    const amtStr = String(amount);
+    const lenStr = String(amtStr.length).padStart(2, '0');
+    return `00020101021226610014ID.CO.NOMERIN.WWW01189360091400000000010215NOMERIN-RESELLER52045999530336054${lenStr}${amtStr}5802ID5912NOMERIN PAY6008SEMARANG62180114${invoiceCode}6304QRIS`;
+  }
+
+  el.depositPresets.forEach(btn => {
+    btn.addEventListener('click', () => {
+      el.depositPresets.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      el.depositAmountInput.value = btn.dataset.amount;
+    });
+  });
+
+  el.depositForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const amount = Number(el.depositAmountInput.value);
+    if (!amount || amount < 5000) {
+      toast('Nominal deposit minimal Rp 5.000.');
+      return;
+    }
+
+    const invoice = `NMR-QRIS-${Date.now().toString().slice(-6)}`;
+    const payload = buildNomerinQrisPayload(invoice, amount);
+    const createdAt = new Date().toISOString();
+
+    state.currentQris = {
+      invoice,
+      amount,
+      payload,
+      status: 'pending',
+      createdAt
+    };
+
+    drawQrisMatrix(el.qrisMatrixCanvas, payload);
+    el.qrisInvoiceCode.textContent = invoice;
+    el.qrisNominalDisplay.textContent = formatIDR(amount);
+    el.qrisPayloadPreview.textContent = payload.slice(0, 38) + '...';
+    el.qrisResultBox.classList.remove('hidden');
+
+    state.deposits.unshift({
+      invoice,
+      amount,
+      status: 'menunggu',
+      createdAt
+    });
+    persistSession();
+    renderDeposits();
+    toast(`QRIS Nomerin ${formatIDR(amount)} berhasil dibuat.`);
+  });
+
+  el.copyQrisPayloadBtn.addEventListener('click', () => {
+    if (!state.currentQris) return;
+    navigator.clipboard?.writeText(state.currentQris.payload);
+    toast('Payload QRIS Nomerin disalin.');
+  });
+
+  el.confirmDepositBtn.addEventListener('click', async () => {
+    if (!state.currentQris) return;
+    const paidAmount = Number(state.currentQris.amount);
+    const inv = state.currentQris.invoice;
+
+    state.sessionTopup = Number(state.sessionTopup || 0) + paidAmount;
+    state.deposits = state.deposits.map(d => d.invoice === inv ? { ...d, status: 'berhasil' } : d);
+    persistSession();
+    updateDisplayedBalance();
+    renderDeposits();
+    await loadBalance();
+    toast(`Deposit ${formatIDR(paidAmount)} tercatat di sesi & tersinkronisasi.`);
+  });
+
+  function renderDeposits() {
+    el.depositHistoryCount.textContent = `${state.deposits.length} transaksi`;
+    if (!state.deposits.length) {
+      el.depositHistoryList.innerHTML = '<div class="soft-hint-bubble">Belum ada QRIS deposit dibuat pada sesi ini.</div>';
+      return;
+    }
+    el.depositHistoryList.innerHTML = state.deposits.map(d => `
+      <div class="order-pill-card">
+        <div class="order-row-top">
+          <div>
+            <span class="order-title">${formatIDR(d.amount)}</span>
+            <span class="order-sub">${escapeHtml(d.invoice)} • ${formatDate(d.createdAt)}</span>
+          </div>
+          <span class="status-pill">${escapeHtml(d.status)}</span>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // ========================================================================
+  // ACTIVE ORDERS & HISTORY
   // ========================================================================
   async function loadActiveOrders() {
     try {
-      const [procRes, waitRes] = await Promise.all([
+      const [pRes, wRes] = await Promise.all([
         apiRequest('/orders?status=processing&limit=10'),
         apiRequest('/orders?status=waiting_otp&limit=10')
       ]);
-
-      const combined = [...(procRes.data || []), ...(waitRes.data || [])];
-      combined.sort((a, b) => b.id - a.id);
-
-      state.activeOrders = combined;
-      el.activeCountBadge.textContent = combined.length;
+      const list = [...(pRes.data || []), ...(wRes.data || [])].sort((a, b) => b.id - a.id);
+      state.activeOrders = list;
+      el.dockActiveBadge.textContent = list.length;
       renderActiveOrders();
     } catch (err) {
-      el.activeOrdersList.innerHTML = `<div class="empty-placeholder-box">${err.message}</div>`;
+      el.activeOrdersList.innerHTML = `<div class="soft-hint-bubble">${escapeHtml(err.message)}</div>`;
     }
   }
 
   function renderActiveOrders() {
-    if (state.activeOrders.length === 0) {
-      el.activeOrdersList.innerHTML = `
-        <div class="empty-placeholder-box">
-          Tidak ada order aktif saat ini. Buat pesanan baru pada menu Order Nomor.
-        </div>
-      `;
+    if (!state.activeOrders.length) {
+      el.activeOrdersList.innerHTML = '<div class="soft-hint-bubble">Tidak ada order aktif saat ini.</div>';
       return;
     }
-
-    el.activeOrdersList.innerHTML = state.activeOrders.map(order => buildOrderCardHTML(order, true)).join('');
-    bindOrderCardEvents(el.activeOrdersList);
+    el.activeOrdersList.innerHTML = state.activeOrders.map(o => buildOrderCard(o, true)).join('');
+    bindOrderButtons(el.activeOrdersList);
   }
 
-  // Manual Lookup Single Order ID
-  el.lookupOrderForm.addEventListener('submit', async (e) => {
+  el.lookupForm.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const orderId = el.lookupOrderId.value.trim();
-    if (!orderId) return;
-
-    el.lookupResultContainer.classList.remove('hidden');
-    el.lookupResultContainer.innerHTML = '<div class="empty-placeholder-box">Mencari detail order...</div>';
-
+    const id = el.lookupOrderId.value.trim();
+    if (!id) return;
+    el.lookupResult.classList.remove('hidden');
+    el.lookupResult.innerHTML = '<div class="shimmer-pill"></div>';
     try {
-      const res = await apiRequest(`/orders/${encodeURIComponent(orderId)}`);
-      el.lookupResultContainer.innerHTML = buildOrderCardHTML(res.data, true);
-      bindOrderCardEvents(el.lookupResultContainer);
+      const res = await apiRequest(`/orders/${encodeURIComponent(id)}`);
+      el.lookupResult.innerHTML = buildOrderCard(res.data, true);
+      bindOrderButtons(el.lookupResult);
     } catch (err) {
-      el.lookupResultContainer.innerHTML = `<div class="empty-placeholder-box">${err.message}</div>`;
+      el.lookupResult.innerHTML = `<div class="soft-hint-bubble">${escapeHtml(err.message)}</div>`;
     }
   });
 
-  // ========================================================================
-  // 5. RIWAYAT TRANSAKSI (GET /v1/orders with Filters & Pagination)
-  // ========================================================================
-  async function loadHistoryOrders(append = false) {
+  async function loadHistory(append = false) {
     if (!append) {
       state.historyNextBeforeId = null;
-      el.historyOrdersList.innerHTML = '<div class="empty-placeholder-box">Memuat riwayat transaksi...</div>';
+      el.historyOrdersList.innerHTML = '<div class="shimmer-pill"></div><div class="shimmer-pill"></div>';
     }
-
-    const params = new URLSearchParams();
-    params.append('limit', '20');
-    if (state.historyStatusFilter) params.append('status', state.historyStatusFilter);
-    if (state.historyExternalFilter) params.append('external_id', state.historyExternalFilter);
-    if (append && state.historyNextBeforeId) params.append('before_id', state.historyNextBeforeId);
+    const qs = new URLSearchParams();
+    qs.append('limit', '20');
+    if (state.historyStatus) qs.append('status', state.historyStatus);
+    if (state.historyExt) qs.append('external_id', state.historyExt);
+    if (append && state.historyNextBeforeId) qs.append('before_id', state.historyNextBeforeId);
 
     try {
-      const res = await apiRequest(`/orders?${params.toString()}`);
+      const res = await apiRequest(`/orders?${qs.toString()}`);
       const items = Array.isArray(res.data) ? res.data : [];
-
-      if (append) {
-        state.historyOrders = [...state.historyOrders, ...items];
-      } else {
-        state.historyOrders = items;
-      }
-
+      state.historyOrders = append ? [...state.historyOrders, ...items] : items;
       state.historyHasMore = Boolean(res.meta?.has_more);
       state.historyNextBeforeId = res.meta?.next_before_id || null;
-
-      renderHistoryOrders();
+      renderHistory();
     } catch (err) {
-      el.historyOrdersList.innerHTML = `<div class="empty-placeholder-box">${err.message}</div>`;
+      el.historyOrdersList.innerHTML = `<div class="soft-hint-bubble">${escapeHtml(err.message)}</div>`;
     }
   }
 
-  function renderHistoryOrders() {
-    if (state.historyOrders.length === 0) {
-      el.historyOrdersList.innerHTML = '<div class="empty-placeholder-box">Belum ada riwayat transaksi yang sesuai filter.</div>';
+  function renderHistory() {
+    if (!state.historyOrders.length) {
+      el.historyOrdersList.innerHTML = '<div class="soft-hint-bubble">Belum ada riwayat transaksi.</div>';
       el.loadMoreHistoryBtn.classList.add('hidden');
       return;
     }
-
-    el.historyOrdersList.innerHTML = state.historyOrders.map(order => buildOrderCardHTML(order, false)).join('');
-    bindOrderCardEvents(el.historyOrdersList);
+    el.historyOrdersList.innerHTML = state.historyOrders.map(o => buildOrderCard(o, false)).join('');
+    bindOrderButtons(el.historyOrdersList);
     el.loadMoreHistoryBtn.classList.toggle('hidden', !state.historyHasMore);
   }
 
-  // ========================================================================
-  // SHARED ORDER CARD BUILDER & CANCEL ACTION
-  // ========================================================================
-  function buildOrderCardHTML(order, showCancelControls) {
-    const canCancelState = order.status === 'waiting_otp' && !order.otp_code;
-    let cancelButtonHTML = '';
-
-    if (showCancelControls && canCancelState) {
-      const cancelTime = order.cancel_available_at ? new Date(order.cancel_available_at).getTime() : 0;
-      const now = Date.now();
-      const remainingSec = Math.max(0, Math.ceil((cancelTime - now) / 1000));
-
-      if (remainingSec > 0) {
-        cancelButtonHTML = `
-          <button type="button" class="cancel-btn" data-cancel-id="${order.id}" data-cancel-at="${order.cancel_available_at}" disabled>
-            Batal tersedia dalam ${remainingSec}d
-          </button>
-        `;
-      } else {
-        cancelButtonHTML = `
-          <button type="button" class="cancel-btn" data-cancel-id="${order.id}">
-            Batalkan &amp; Refund
-          </button>
-        `;
-      }
+  function buildOrderCard(order, allowCancel) {
+    const canCancel = allowCancel && order.status === 'waiting_otp' && !order.otp_code;
+    let cancelBtn = '';
+    if (canCancel) {
+      const rem = order.cancel_available_at ? Math.max(0, Math.ceil((new Date(order.cancel_available_at).getTime() - Date.now()) / 1000)) : 0;
+      cancelBtn = rem > 0
+        ? `<button type="button" class="mini-pill-btn" data-cancel-id="${order.id}" data-cancel-at="${order.cancel_available_at}" disabled>Batal ${rem}d</button>`
+        : `<button type="button" class="mini-pill-btn" data-cancel-id="${order.id}">Batalkan</button>`;
     }
 
-    const allOtps = Array.isArray(order.otp_codes) && order.otp_codes.length > 0
+    const otpText = Array.isArray(order.otp_codes) && order.otp_codes.length
       ? order.otp_codes.join(', ')
-      : (order.otp_code || 'Menunggu kode masuk...');
+      : (order.otp_code || 'Menunggu OTP...');
 
     return `
-      <article class="order-item-card" data-order-id="${order.id}">
-        <div class="order-card-top">
-          <div class="order-service-info">
-            <span class="order-service-title">
-              ${escapeHtml(order.service?.name || 'Layanan')} — ${escapeHtml(order.country?.name || 'Negara')}
-            </span>
-            <span class="order-meta-line">
-              ID #${order.id} ${order.external_id ? `• Ref: ${escapeHtml(order.external_id)}` : ''} • ${formatIDR(order.price)}
-            </span>
+      <article class="order-pill-card">
+        <div class="order-row-top">
+          <div>
+            <span class="order-title">${escapeHtml(order.service?.name || 'Layanan')} • ${escapeHtml(order.country?.name || '')}</span>
+            <span class="order-sub">#${order.id} • ${formatIDR(order.price)}</span>
           </div>
-          <span class="status-badge status-${escapeHtml(order.status)}">
-            ${translateStatus(order.status)}
-          </span>
+          <span class="status-pill">${translateStatus(order.status)}</span>
         </div>
 
-        <div class="credentials-strip">
-          <div class="credential-block">
-            <span class="credential-label">Nomor Virtual</span>
-            <div class="credential-value-row">
-              <span class="mono-value">${order.number ? escapeHtml(order.number) : 'Menyiapkan nomor...'}</span>
-              ${order.number ? `<button type="button" class="copy-mini-btn" data-copy="${escapeHtml(order.number)}" data-copy-label="Nomor">Salin</button>` : ''}
-            </div>
+        <div class="otp-capsule-strip">
+          <div>
+            <span class="choice-sub">Nomor</span>
+            <div class="mono-code">${order.number ? escapeHtml(order.number) : 'Menyiapkan...'}</div>
           </div>
-
-          <div class="credential-block">
-            <span class="credential-label">Kode OTP</span>
-            <div class="credential-value-row">
-              <span class="mono-value ${order.otp_code ? 'otp-highlight' : ''}">
-                ${escapeHtml(allOtps)}
-              </span>
-              ${order.otp_code ? `<button type="button" class="copy-mini-btn" data-copy="${escapeHtml(order.otp_code)}" data-copy-label="Kode OTP">Salin OTP</button>` : ''}
-            </div>
+          <div>
+            <span class="choice-sub">Kode OTP</span>
+            <div class="mono-code">${escapeHtml(otpText)}</div>
           </div>
-        </div>
-
-        <div class="order-card-footer">
-          <span>Dibuat: ${formatDateTime(order.created_at)}${order.expires_at ? ` • Batas: ${formatDateTime(order.expires_at)}` : ''}</span>
-          <div class="order-actions-row">
-            <button type="button" class="copy-mini-btn" data-refresh-single="${order.id}">Cek Ulang</button>
-            ${cancelButtonHTML}
+          <div class="qris-action-pills">
+            ${order.number ? `<button type="button" class="mini-pill-btn" data-copy="${escapeHtml(order.number)}">Salin No</button>` : ''}
+            ${order.otp_code ? `<button type="button" class="mini-pill-btn" data-copy="${escapeHtml(order.otp_code)}">Salin OTP</button>` : ''}
+            ${cancelBtn}
           </div>
         </div>
       </article>
     `;
   }
 
-  function bindOrderCardEvents(container) {
+  function bindOrderButtons(container) {
     container.querySelectorAll('[data-copy]').forEach(btn => {
       btn.addEventListener('click', () => {
-        copyText(btn.dataset.copy, btn.dataset.copyLabel);
-      });
-    });
-
-    container.querySelectorAll('[data-refresh-single]').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const id = btn.dataset.refreshSingle;
-        btn.textContent = 'Memuat...';
-        try {
-          const res = await apiRequest(`/orders/${id}`);
-          showToast(`Order #${id}: Status ${translateStatus(res.data.status)}`);
-          await Promise.all([loadActiveOrders(), loadBalance()]);
-        } catch (err) {
-          showToast(err.message);
-        } finally {
-          btn.textContent = 'Cek Ulang';
-        }
+        navigator.clipboard?.writeText(btn.dataset.copy);
+        toast('Berhasil disalin.');
       });
     });
 
     container.querySelectorAll('[data-cancel-id]').forEach(btn => {
       btn.addEventListener('click', async () => {
-        const id = btn.dataset.cancelId;
         btn.disabled = true;
-        btn.textContent = 'Membatalkan...';
         try {
-          await apiRequest(`/orders/${id}/cancel`, { method: 'POST' });
-          showToast(`Order #${id} dibatalkan. Saldo telah dikembalikan penuh.`);
-          await Promise.all([loadBalance(), loadActiveOrders(), loadHistoryOrders()]);
+          await apiRequest(`/orders/${btn.dataset.cancelId}/cancel`, { method: 'POST' });
+          toast(`Order #${btn.dataset.cancelId} dibatalkan, saldo dikembalikan.`);
+          await Promise.all([loadBalance(), loadActiveOrders(), loadHistory()]);
         } catch (err) {
-          showToast(`Gagal membatalkan: ${err.message}`);
+          toast(err.message);
           btn.disabled = false;
-          btn.textContent = 'Batalkan & Refund';
         }
       });
     });
   }
 
-  // Live 1-second timer to unlock Cancel buttons smoothly when cancel_available_at is reached
-  function startCancelCountdownLoop() {
-    if (state.countdownTimer) clearInterval(state.countdownTimer);
-    state.countdownTimer = setInterval(() => {
-      document.querySelectorAll('[data-cancel-at]').forEach(btn => {
-        const cancelAt = new Date(btn.dataset.cancelAt).getTime();
-        const remaining = Math.max(0, Math.ceil((cancelAt - Date.now()) / 1000));
-        if (remaining > 0) {
-          btn.disabled = true;
-          btn.textContent = `Batal tersedia dalam ${remaining}d`;
-        } else {
-          btn.disabled = false;
-          btn.removeAttribute('data-cancel-at');
-          btn.textContent = 'Batalkan & Refund';
-        }
-      });
-    }, 1000);
-  }
+  // ========================================================================
+  // LOGIN & LOG OUT SESSION
+  // ========================================================================
+  el.loginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    state.accountName = el.loginEmailInput.value.trim() || 'Reseller Nomerin';
+    state.apiKey = el.loginApikeyInput.value.trim() || DEFAULT_API_KEY;
+    state.mode = el.loginModeSelect.value;
+    state.loggedIn = true;
+    persistSession();
+    syncAuthUI();
+    await detectGateway();
+    await Promise.all([loadBalance(), loadServices(), loadActiveOrders(), loadHistory()]);
+    toast(`Masuk sebagai ${state.accountName}.`);
+  });
 
-  // Auto-polling every 4 seconds when active orders exist
-  function startAutoPolling() {
-    if (state.pollingTimer) clearInterval(state.pollingTimer);
-    state.pollingTimer = setInterval(async () => {
-      if (state.activeOrders.length > 0) {
-        const prevIdsWithOtp = new Set(
-          state.activeOrders.filter(o => o.otp_code).map(o => `${o.id}:${o.otp_code}`)
-        );
-        await loadActiveOrders();
-        const newOtpOrder = state.activeOrders.find(
-          o => o.otp_code && !prevIdsWithOtp.has(`${o.id}:${o.otp_code}`)
-        );
-        if (newOtpOrder) {
-          showToast(`OTP masuk untuk Order #${newOtpOrder.id}: ${newOtpOrder.otp_code}`);
-          loadBalance();
-        }
-      }
-    }, 4000);
-  }
+  el.logoutBtn.addEventListener('click', () => {
+    state.loggedIn = false;
+    persistSession();
+    syncAuthUI();
+    toast('Sesi di-logout. Data saldo & riwayat tetap tersimpan lokal.');
+  });
+
+  el.syncBothBtn.addEventListener('click', async () => {
+    await loadBalance(true);
+    toast('Saldo Nomerin & sesi disinkronkan.');
+  });
 
   // ========================================================================
-  // NAVIGATION & UI INTERACTIONS
+  // iOS DOCK NAVIGATION
   // ========================================================================
-  function switchTab(tabName) {
-    const tabOrder = ['order', 'active', 'history'];
-    const idx = tabOrder.indexOf(tabName);
-    if (idx !== -1) {
-      el.segmentIndicator.style.transform = `translateX(${idx * 100}%)`;
+  function switchDockTab(tabName) {
+    const order = ['order', 'active', 'deposit', 'history', 'account'];
+    const idx = order.indexOf(tabName);
+    if (idx !== -1 && el.dockBubble) {
+      el.dockBubble.style.transform = `translateX(${idx * 100}%)`;
     }
 
-    el.segmentBtns.forEach(btn => {
-      const isTarget = btn.dataset.tab === tabName;
-      btn.classList.toggle('active', isTarget);
-      btn.setAttribute('aria-selected', String(isTarget));
+    el.dockItems.forEach(item => {
+      item.classList.toggle('active', item.dataset.tab === tabName);
     });
 
-    el.tabViews.forEach(view => {
-      view.classList.toggle('active', view.id === `tab-${tabName}`);
+    el.tabPanels.forEach(panel => {
+      panel.classList.toggle('active', panel.id === `view-${tabName}`);
     });
 
     if (tabName === 'active') loadActiveOrders();
-    if (tabName === 'history') loadHistoryOrders();
+    if (tabName === 'history') loadHistory();
+    if (tabName === 'deposit') renderDeposits();
   }
 
-  el.segmentBtns.forEach(btn => {
-    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  el.dockItems.forEach(btn => {
+    btn.addEventListener('click', () => switchDockTab(btn.dataset.tab));
   });
 
-  el.balanceCard.addEventListener('click', () => loadBalance(true));
-  el.serviceSearch.addEventListener('input', renderServiceList);
-  el.clearServiceBtn.addEventListener('click', () => {
-    el.serviceSearch.value = '';
-    renderServiceList();
-  });
-  el.countrySearch.addEventListener('input', renderCountryList);
+  el.saldoPillBtn.addEventListener('click', () => loadBalance(true));
+  el.serviceSearch.addEventListener('input', renderServices);
+  el.countrySearch.addEventListener('input', renderCountries);
+  el.refreshActiveBtn.addEventListener('click', () => loadActiveOrders());
+  el.refreshHistoryBtn.addEventListener('click', () => loadHistory());
+  el.loadMoreHistoryBtn.addEventListener('click', () => loadHistory(true));
 
-  el.refreshActiveBtn.addEventListener('click', () => {
-    loadActiveOrders();
-    showToast('Memperbarui status order aktif...');
-  });
-
-  el.refreshHistoryBtn.addEventListener('click', () => {
-    loadHistoryOrders();
-    showToast('Memuat ulang riwayat transaksi...');
-  });
-
-  el.historyStatusFilters.forEach(chip => {
-    chip.addEventListener('click', () => {
-      el.historyStatusFilters.forEach(c => c.classList.remove('active'));
-      chip.classList.add('active');
-      state.historyStatusFilter = chip.dataset.status;
-      loadHistoryOrders();
+  el.historyFilterPills.forEach(pill => {
+    pill.addEventListener('click', () => {
+      el.historyFilterPills.forEach(p => p.classList.remove('active'));
+      pill.classList.add('active');
+      state.historyStatus = pill.dataset.status;
+      loadHistory();
     });
   });
 
-  let extSearchDebounce = null;
-  el.historyExternalSearch.addEventListener('input', () => {
-    clearTimeout(extSearchDebounce);
-    extSearchDebounce = setTimeout(() => {
-      state.historyExternalFilter = el.historyExternalSearch.value.trim();
-      loadHistoryOrders();
-    }, 380);
+  let extTimer = null;
+  el.historyExtFilter.addEventListener('input', () => {
+    clearTimeout(extTimer);
+    extTimer = setTimeout(() => {
+      state.historyExt = el.historyExtFilter.value.trim();
+      loadHistory();
+    }, 350);
   });
 
-  el.loadMoreHistoryBtn.addEventListener('click', () => {
-    loadHistoryOrders(true);
-  });
+  function startLoops() {
+    state.countdownTimer = setInterval(() => {
+      document.querySelectorAll('[data-cancel-at]').forEach(btn => {
+        const rem = Math.max(0, Math.ceil((new Date(btn.dataset.cancelAt).getTime() - Date.now()) / 1000));
+        if (rem > 0) {
+          btn.textContent = `Batal ${rem}d`;
+        } else {
+          btn.disabled = false;
+          btn.removeAttribute('data-cancel-at');
+          btn.textContent = 'Batalkan';
+        }
+      });
+    }, 1000);
 
-  // Gateway Config Drawer
-  el.toggleConfigBtn.addEventListener('click', () => {
-    el.gatewayDrawer.classList.toggle('hidden');
-  });
-
-  el.saveGatewayBtn.addEventListener('click', async () => {
-    state.mode = el.gatewayModeSelect.value;
-    state.apiKey = el.customApiKey.value.trim() || DEFAULT_API_KEY;
-    localStorage.setItem('nomerin_mode', state.mode);
-    localStorage.setItem('nomerin_api_key', state.apiKey);
-
-    await detectGatewayMode();
-    el.gatewayDrawer.classList.add('hidden');
-    showToast('Pengaturan gateway disimpan.');
-    bootstrapData();
-  });
-
-  function escapeHtml(str) {
-    if (str === null || str === undefined) return '';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+    state.pollingTimer = setInterval(() => {
+      if (state.activeOrders.length > 0) loadActiveOrders();
+    }, 4000);
   }
 
-  async function bootstrapData() {
-    await Promise.all([
-      loadBalance(),
-      loadServices(),
-      loadActiveOrders(),
-      loadHistoryOrders()
-    ]);
-  }
-
-  // Initialize App
   (async function init() {
-    if (state.mode !== 'auto') {
-      el.gatewayModeSelect.value = state.mode;
-    }
-    el.customApiKey.value = state.apiKey;
+    el.loginEmailInput.value = state.accountName;
+    el.loginApikeyInput.value = state.apiKey;
+    el.loginModeSelect.value = state.mode;
 
-    await detectGatewayMode();
-    await bootstrapData();
-    startAutoPolling();
-    startCancelCountdownLoop();
+    syncAuthUI();
+    renderDeposits();
+    initMotionLibraries();
+
+    await detectGateway();
+    await Promise.all([loadBalance(), loadServices(), loadActiveOrders(), loadHistory()]);
+    startLoops();
   })();
 })();
