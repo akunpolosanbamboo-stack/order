@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nomerin — Virtual OTP Terminal</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Ambient Monochrome Liquid Orbs -->
+  <div class="ambient-canvas" aria-hidden="true">
+    <div class="liquid-orb orb-1"></div>
+    <div class="liquid-orb orb-2"></div>
+    <div class="liquid-orb orb-3"></div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <!-- Main Single-Column iOS Liquid Glass Container (No Grid) -->
+  <main class="app-shell">
+    
+    <!-- Top Floating Glass Header -->
+    <header class="glass-panel top-bar reveal-item" style="--delay: 0ms;">
+      <div class="brand-group">
+        <div class="brand-mark">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="5" y="2" width="14" height="20" rx="4" ry="4"></rect>
+            <line x1="12" y1="18" x2="12.01" y2="18"></line>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>Nomerin</h1>
+          <span class="subtitle">Reseller OTP Gateway</span>
+        </div>
+      </div>
+
+      <!-- Balance Pill -->
+      <div class="balance-capsule" id="balance-card" title="Klik untuk memperbarui saldo">
+        <div class="balance-meta">
+          <span class="status-dot" id="api-status-dot"></span>
+          <span class="balance-label">Saldo Tersedia</span>
+        </div>
+        <div class="balance-row">
+          <span class="balance-amount" id="balance-value">Rp —</span>
+          <button type="button" class="icon-btn" id="refresh-balance-btn" aria-label="Segarkan Saldo">
+            <svg class="spin-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <polyline points="1 20 1 14 7 14"></polyline>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- iOS Segmented Control Navigation -->
+    <nav class="glass-panel segmented-nav reveal-item" style="--delay: 70ms;" role="tablist">
+      <div class="segment-indicator" id="segment-indicator"></div>
+      <button type="button" class="segment-btn active" data-tab="order" role="tab" aria-selected="true">
+        Order Nomor
+      </button>
+      <button type="button" class="segment-btn" data-tab="active" role="tab" aria-selected="false">
+        Status Aktif
+        <span class="pill-counter" id="active-count-badge">0</span>
+      </button>
+      <button type="button" class="segment-btn" data-tab="history" role="tab" aria-selected="false">
+        Riwayat Transaksi
+      </button>
+    </nav>
+
+    <!-- TAB 1: ORDER NOMOR OTP -->
+    <section id="tab-order" class="tab-view active">
+      <div class="glass-panel section-card reveal-item" style="--delay: 140ms;">
+        <div class="section-header">
+          <div>
+            <h2>Buat Order Nomor Virtual</h2>
+            <p class="muted-text">Pilih layanan, negara tujuan, dan paket harga final dalam Rupiah.</p>
+          </div>
+          <span class="glass-tag">Auto-Refund</span>
+        </div>
+
+        <form id="order-form" class="stacked-form" autocomplete="off">
+          <!-- Step 1: Layanan -->
+          <div class="form-group">
+            <div class="label-row">
+              <label for="service-search">1. Layanan Aplikasi</label>
+              <span class="helper-badge" id="service-count">Memuat layanan...</span>
+            </div>
+            <div class="search-select-wrap">
+              <div class="input-glass-box">
+                <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="text" id="service-search" placeholder="Cari layanan seperti WhatsApp, Telegram, Google..." />
+                <button type="button" class="clear-input-btn hidden" id="clear-service-btn" aria-label="Hapus pencarian">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+              </div>
+              <div class="glass-dropdown-list" id="service-list" role="listbox"></div>
+            </div>
+          </div>
+
+          <!-- Step 2: Negara -->
+          <div class="form-group" id="country-group">
+            <div class="label-row">
+              <label for="country-search">2. Negara Tujuan</label>
+              <span class="helper-badge" id="country-count">Pilih layanan lebih dulu</span>
+            </div>
+            <div class="search-select-wrap">
+              <div class="input-glass-box">
+                <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="2" y1="12" x2="22" y2="12"></line>
+                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                </svg>
+                <input type="text" id="country-search" placeholder="Cari negara atau kode telepon (misal: Indonesia, 62)..." disabled />
+              </div>
+              <div class="glass-dropdown-list" id="country-list" role="listbox"></div>
+            </div>
+          </div>
+
+          <!-- Step 3: Pilihan Harga (Offers) -->
+          <div class="form-group">
+            <div class="label-row">
+              <label>3. Opsi Harga &amp; Kualitas Nomor</label>
+              <span class="helper-badge" id="offer-status">Menunggu pilihan negara</span>
+            </div>
+            <div class="offers-stack" id="offers-list">
+              <div class="empty-placeholder-box">
+                Pilih layanan dan negara untuk menampilkan daftar harga tersedia.
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 4: Referensi Opsional -->
+          <div class="form-group">
+            <div class="label-row">
+              <label for="external-id-input">4. Referensi Order / External ID (Opsional)</label>
+              <span class="helper-badge">Maks. 64 karakter</span>
+            </div>
+            <div class="input-glass-box">
+              <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                <line x1="7" y1="7" x2="7.01" y2="7"></line>
+              </svg>
+              <input type="text" id="external-id-input" maxlength="64" placeholder="Contoh: inv-2026-0001 (kosongkan untuk otomatis)" />
+            </div>
+          </div>
+
+          <!-- Summary & Submit Bar -->
+          <div class="order-summary-strip">
+            <div class="summary-details">
+              <span class="summary-caption">Total Pembayaran</span>
+              <strong class="summary-price" id="selected-price-display">Rp 0</strong>
+              <span class="summary-sub" id="selected-summary-text">Belum ada paket dipilih</span>
+            </div>
+            <button type="submit" class="liquid-primary-btn" id="submit-order-btn" disabled>
+              <span class="btn-label">Beli Nomor Sekarang</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- TAB 2: CEK STATUS ORDER AKTIF -->
+    <section id="tab-active" class="tab-view">
+      <div class="glass-panel section-card">
+        <div class="section-header">
+          <div>
+            <h2>Monitor Status Order &amp; OTP</h2>
+            <p class="muted-text">Pembaruan otomatis setiap 4 detik untuk order berjalan, atau cek manual berdasarkan ID.</p>
+          </div>
+          <button type="button" class="liquid-secondary-btn" id="refresh-active-btn">
+            Segarkan Semua
+          </button>
+        </div>
+
+        <!-- Manual Order ID Lookup -->
+        <form id="lookup-order-form" class="lookup-bar">
+          <div class="input-glass-box flex-grow">
+            <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="number" id="lookup-order-id" placeholder="Masukkan ID Order Nomerin (contoh: 184212)" required />
+          </div>
+          <button type="submit" class="liquid-secondary-btn">Cek ID Order</button>
+        </form>
+
+        <!-- Manual Lookup Result Card -->
+        <div id="lookup-result-container" class="hidden"></div>
+
+        <!-- Active Orders List -->
+        <div class="subsection-title-row">
+          <h3>Order Berjalan (Maks. 10 Aktif)</h3>
+          <span class="polling-pill" id="polling-indicator">
+            <span class="pulse-ring"></span>
+            Sinkronisasi Otomatis
+          </span>
+        </div>
+
+        <div id="active-orders-list" class="cards-stack">
+          <div class="empty-placeholder-box">
+            Memeriksa order aktif...
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: RIWAYAT TRANSAKSI -->
+    <section id="tab-history" class="tab-view">
+      <div class="glass-panel section-card">
+        <div class="section-header">
+          <div>
+            <h2>Riwayat Transaksi</h2>
+            <p class="muted-text">Seluruh catatan pembelian nomor, kode OTP masuk, dan pengembalian dana.</p>
+          </div>
+          <button type="button" class="liquid-secondary-btn" id="refresh-history-btn">
+            Muat Ulang
+          </button>
+        </div>
+
+        <!-- Filter Bar -->
+        <div class="filter-strip">
+          <div class="filter-pills" id="history-status-filters">
+            <button type="button" class="filter-chip active" data-status="">Semua</button>
+            <button type="button" class="filter-chip" data-status="success">Berhasil</button>
+            <button type="button" class="filter-chip" data-status="waiting_otp">Menunggu OTP</button>
+            <button type="button" class="filter-chip" data-status="processing">Diproses</button>
+            <button type="button" class="filter-chip" data-status="refunded">Refund</button>
+            <button type="button" class="filter-chip" data-status="failed">Gagal</button>
+          </div>
+
+          <div class="input-glass-box compact-search">
+            <svg class="input-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" id="history-external-search" placeholder="Filter External ID..." />
+          </div>
+        </div>
+
+        <!-- History List -->
+        <div id="history-orders-list" class="cards-stack">
+          <div class="empty-placeholder-box">
+            Memuat riwayat transaksi...
+          </div>
+        </div>
+
+        <!-- Pagination -->
+        <div class="pagination-bar" id="history-pagination">
+          <button type="button" class="liquid-secondary-btn hidden" id="load-more-history-btn">
+            Muat Transaksi Sebelumnya
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Subtle Connection Mode Footer -->
+    <footer class="glass-footer reveal-item" style="--delay: 220ms;">
+      <span id="connection-mode-label">Mode Koneksi: Memeriksa gateway...</span>
+      <button type="button" class="text-link-btn" id="toggle-config-btn">Pengaturan Gateway</button>
+    </footer>
+
+    <!-- Collapsible Gateway Settings Drawer (Hidden by default) -->
+    <section id="gateway-drawer" class="glass-panel section-card hidden">
+      <div class="section-header">
+        <div>
+          <h3>Konfigurasi Koneksi API</h3>
+          <p class="muted-text">Gunakan server lokal (direkomendasikan) atau koneksi langsung jika dijalankan tanpa backend.</p>
+        </div>
+      </div>
+      <div class="stacked-form">
+        <div class="form-group">
+          <label for="gateway-mode-select">Metode Koneksi</label>
+          <select id="gateway-mode-select" class="select-glass">
+            <option value="proxy">Proxy Server Lokal (/api) — Aman &amp; Mendukung Webhook</option>
+            <option value="direct">Langsung ke api.nomerin.id (Browser Direct)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="custom-api-key">API Key Nomerin</label>
+          <div class="input-glass-box">
+            <input type="password" id="custom-api-key" value="nmr_iFXx9ddtpzVCGlgFDxzlCmd1DDTgWRmM2phHQpu5" />
+          </div>
+        </div>
+        <div class="drawer-actions">
+          <button type="button" class="liquid-primary-btn" id="save-gateway-btn">Simpan &amp; Hubungkan</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
