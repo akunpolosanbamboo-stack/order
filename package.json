@@ -1,0 +1,14 @@
+{
+  "name": "nomerin-otp-liquid-glass",
+  "version": "1.0.0",
+  "description": "Nomerin Reseller OTP Web App with iOS Liquid Glass UI",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2"
+  }
+}
