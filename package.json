@@ -1,8 +1,8 @@
 {
-  "name": "nomerin-otp-liquid-glass",
-  "version": "1.1.0",
-  "description": "Nomerin Reseller OTP Web App (Vercel Ready)",
+  "name": "ZyOTP",
+  "version": "3.0.0",
+  "description": "ZyOTP",
   "scripts": {
-    "build": "echo 'Static + Serverless ready'"
+    "build": "echo 'Ready'"
   }
 }
