@@ -1,5 +1,6 @@
 {
   "rewrites": [
-    { "source": "/(.*)", "destination": "/server.js" }
+    { "source": "/api/webhook", "destination": "/api/webhook" },
+    { "source": "/api/(.*)", "destination": "/api/proxy?path=$1" }
   ]
 }
