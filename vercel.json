@@ -1,6 +1,7 @@
 {
   "rewrites": [
     { "source": "/api/webhook", "destination": "/api/webhook" },
+    { "source": "/api/auth/google", "destination": "/api/auth-google" },
     { "source": "/api/(.*)", "destination": "/api/proxy?path=$1" }
   ]
 }
