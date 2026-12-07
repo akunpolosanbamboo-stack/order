@@ -1,9 +1,9 @@
 const crypto = require('crypto');
 
-const WEBHOOK_SECRET = process.env.NOMERIN_WEBHOOK_SECRET || '7b3ed0cc5922bf7fbee6338acd4bc4bd77051313aadd4184';
+const WEBHOOK_SECRET = process.env.NOMERIN_WEBHOOK_SECRET || '';
 
 function verifySignature(secret, header, rawBody, tolerance = 300) {
-  if (!header) return false;
+  if (!secret || !header) return false;
   const parts = Object.fromEntries(
     String(header)
       .split(',')
