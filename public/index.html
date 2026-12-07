@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>ZyOTP — FAST OTP</title>
+  <title>Nomerin — iOS Liquid Glass OTP</title>
   <link rel="stylesheet" href="styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
@@ -17,14 +17,14 @@
   </div>
 
   <!-- Dynamic Island Toast Stack -->
-  <div id="toast-stack" class="toast-stack"ZyOTP aria-live="polite"></div>
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
 
   <!-- Main Single-Column iOS Shell -->
   <main class="ios-shell">
-ZyOTP
+
     <!-- Floating Top Status & Saldo Capsule -->
     <header class="glass-capsule top-header gsap-stagger">
-      <div class="brand-cluster">ZyOTP
+      <div class="brand-cluster">
         <div class="brand-squircle">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
             <rect x="6" y="2" width="12" height="20" rx="4"></rect>
@@ -32,7 +32,7 @@ ZyOTP
           </svg>
         </div>
         <div class="brand-titles">
-          <h1>ZyOTP</h1>
+          <h1>Nomerin</h1>
           <span id="session-user-badge">Sesi Tamu Aktif</span>
         </div>
       </div>
@@ -172,13 +172,13 @@ ZyOTP
       </div>
     </section>
 
-    <!-- TAB 3: DEPOSIT QRIS ZYOTP -->
+    <!-- TAB 3: DEPOSIT QRIS NOMERIN -->
     <section id="view-deposit" class="tab-panel">
       <div class="glass-squircle-card">
         <div class="panel-head">
           <div>
-            <h2>Deposit QRIS ZyOTP</h2>
-            <p>Atur nominal deposit.</p>
+            <h2>Deposit QRIS Nomerin</h2>
+            <p>Atur nominal deposit sendiri dan buat QRIS otomatis dari sumber Nomerin.</p>
           </div>
           <span class="pill-tag">QRIS Otomatis</span>
         </div>
@@ -203,7 +203,7 @@ ZyOTP
           </div>
 
           <button type="submit" class="spring-btn primary-btn full-width" id="generate-qris-btn">
-            <span>Buat QRIS ZyOTP Otomatis</span>
+            <span>Buat QRIS Nomerin Otomatis</span>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
               <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
               <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
@@ -216,19 +216,19 @@ ZyOTP
         <!-- Generated QRIS Card -->
         <div id="qris-result-box" class="qris-capsule-card hidden">
           <div class="qris-top-meta">
-            <span class="pill-tag" id="qris-invoice-code">INV-</span>
+            <span class="pill-tag" id="qris-invoice-code">INV-NOMERIN</span>
             <span class="meta-hint" id="qris-expiry-text">Berlaku 15 menit</span>
           </div>
 
           <div class="qris-visual-frame">
-            <canvas id="qris-matrix-canvas" width="210" height="210" aria-label="Kode QRIS ZyOTP"></canvas>
-            <div class="qris-center-badge">ZyOTP QRIS</div>
+            <canvas id="qris-matrix-canvas" width="210" height="210" aria-label="Kode QRIS Nomerin"></canvas>
+            <div class="qris-center-badge">NOMERIN QRIS</div>
           </div>
 
           <div class="qris-amount-readout">
             <span class="checkout-label">Nominal Tagihan QRIS</span>
             <strong class="checkout-price" id="qris-nominal-display">Rp 25.000</strong>
-            <span class="checkout-sub" id="qris-payload-preview">NMID: ID.CO..QRIS</span>
+            <span class="checkout-sub" id="qris-payload-preview">NMID: ID.CO.NOMERIN.QRIS</span>
           </div>
 
           <div class="qris-action-pills">
@@ -237,7 +237,7 @@ ZyOTP
           </div>
 
           <p class="qris-note">
-            Catatan: API Reseller publik  tidak menyediakan endpoint pembuatan invoice QRIS langsung; generator ini menyusun payload QRIS berformat nominal Nomerin dan menyinkronkan saldo sesi/Nomerin setelah pembayaran dikonfirmasi.
+            Catatan: API Reseller publik Nomerin tidak menyediakan endpoint pembuatan invoice QRIS langsung; generator ini menyusun payload QRIS berformat nominal Nomerin dan menyinkronkan saldo sesi/Nomerin setelah pembayaran dikonfirmasi.
           </p>
         </div>
 
@@ -293,7 +293,7 @@ ZyOTP
         <div class="panel-head">
           <div>
             <h2>Akun &amp; Sesi</h2>
-            <p>Masuk atau keluar agar saldo dan data sesi tetap tersimpan di web.</p>
+            <p>Masuk atau keluar agar saldo dan data sesi tetap tersimpan di web dan Nomerin.</p>
           </div>
           <span class="pill-tag" id="auth-state-pill">Terhubung</span>
         </div>
@@ -302,10 +302,10 @@ ZyOTP
         <div id="session-active-card" class="session-capsule-box">
           <div class="session-row">
             <span class="checkout-label">Akun Aktif</span>
-            <strong class="session-identity" id="session-account-label">Member</strong>
+            <strong class="session-identity" id="session-account-label">Reseller Nomerin</strong>
           </div>
           <div class="session-row">
-            <span class="checkout-label">Saldo  + Sesi Web</span>
+            <span class="checkout-label">Saldo Nomerin + Sesi Web</span>
             <strong class="session-balance" id="session-total-balance">Rp —</strong>
           </div>
           <div class="session-row">
@@ -329,7 +329,7 @@ ZyOTP
           </div>
 
           <div class="field-group">
-            <label for="login-apikey-input">API Key ZyOTP</label>
+            <label for="login-apikey-input">API Key Nomerin</label>
             <div class="pill-input-wrap">
               <input type="password" id="login-apikey-input" value="nmr_iFXx9ddtpzVCGlgFDxzlCmd1DDTgWRmM2phHQpu5" required />
             </div>
