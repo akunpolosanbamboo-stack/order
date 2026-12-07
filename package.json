@@ -1,8 +1,9 @@
 {
-  "name": "nomerin-ios-dock-liquid-glass",
-  "version": "3.0.0",
-  "description": "Nomerin Reseller OTP iOS Dock Liquid Glass Web App",
+  "name": "zyotp-ios-liquid-glass",
+  "version": "4.0.0",
+  "main": "server.js",
   "scripts": {
+    "start": "node server.js",
     "build": "echo 'Ready'"
   }
 }
