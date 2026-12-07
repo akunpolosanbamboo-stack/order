@@ -1,7 +1,7 @@
 {
-  "name": "ZyOTP",
+  "name": "nomerin-ios-dock-liquid-glass",
   "version": "3.0.0",
-  "description": "ZyOTP",
+  "description": "Nomerin Reseller OTP iOS Dock Liquid Glass Web App",
   "scripts": {
     "build": "echo 'Ready'"
   }
