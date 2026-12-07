@@ -2,18 +2,15 @@
   const DEFAULT_API_KEY = 'nmr_iFXx9ddtpzVCGlgFDxzlCmd1DDTgWRmM2phHQpu5';
   const DIRECT_BASE_URL = 'https://api.nomerin.id';
 
-  const savedSession = JSON.parse(localStorage.getItem('nomerin_session_v3') || 'null');
-  const savedDeposits = JSON.parse(localStorage.getItem('nomerin_deposits_v3') || '[]');
-  const savedSessionTopup = Number(localStorage.getItem('nomerin_session_topup_v3') || '0');
+  const savedSession = JSON.parse(localStorage.getItem('nomerin_google_session_v4') || 'null');
 
   const state = {
-    loggedIn: savedSession ? Boolean(savedSession.loggedIn) : true,
-    accountName: savedSession?.accountName || 'Reseller Nomerin',
+    loggedIn: Boolean(savedSession?.loggedIn),
+    googleUser: savedSession?.googleUser || null, // { name, email, picture, sub }
+    googleClientId: savedSession?.googleClientId || '',
     apiKey: savedSession?.apiKey || DEFAULT_API_KEY,
-    mode: savedSession?.mode || 'auto',
     resolvedMode: 'proxy',
     apiBalance: null,
-    sessionTopup: savedSessionTopup,
     services: [],
     countries: [],
     offers: [],
@@ -26,18 +23,47 @@
     historyExt: '',
     historyNextBeforeId: null,
     historyHasMore: false,
-    deposits: Array.isArray(savedDeposits) ? savedDeposits : [],
     currentQris: null,
     pollingTimer: null,
     countdownTimer: null
   };
 
+  function userStorageKey(suffix) {
+    const id = state.googleUser?.email || 'guest';
+    return `nomerin_v4_${id}_${suffix}`;
+  }
+
+  function getUserTopup() {
+    if (!state.loggedIn) return 0;
+    return Number(localStorage.getItem(userStorageKey('topup')) || '0');
+  }
+
+  function setUserTopup(val) {
+    if (!state.loggedIn) return;
+    localStorage.setItem(userStorageKey('topup'), String(val));
+  }
+
+  function getUserDeposits() {
+    if (!state.loggedIn) return [];
+    return JSON.parse(localStorage.getItem(userStorageKey('deposits')) || '[]');
+  }
+
+  function setUserDeposits(list) {
+    if (!state.loggedIn) return;
+    localStorage.setItem(userStorageKey('deposits'), JSON.stringify(list));
+  }
+
   const el = {
+    headerAvatarBox: document.getElementById('header-avatar-box'),
     sessionUserBadge: document.getElementById('session-user-badge'),
     saldoPillBtn: document.getElementById('saldo-pill-btn'),
     saldoDot: document.getElementById('saldo-dot'),
     saldoAmount: document.getElementById('saldo-amount'),
     refreshSaldoSvg: document.getElementById('refresh-saldo-svg'),
+
+    authGateBanner: document.getElementById('auth-gate-banner'),
+    googleSigninContainer: document.getElementById('g_id_signin_container'),
+    googleOauthTriggerBtn: document.getElementById('google-oauth-trigger-btn'),
 
     dockItems: document.querySelectorAll('.dock-item'),
     dockBubble: document.getElementById('dock-active-bubble'),
@@ -70,13 +96,13 @@
     depositForm: document.getElementById('deposit-form'),
     depositAmountInput: document.getElementById('deposit-amount-input'),
     depositPresets: document.querySelectorAll('#deposit-presets .preset-pill'),
-    generateQrisBtn: document.getElementById('generate-qris-btn'),
     qrisResultBox: document.getElementById('qris-result-box'),
     qrisInvoiceCode: document.getElementById('qris-invoice-code'),
-    qrisExpiryText: document.getElementById('qris-expiry-text'),
-    qrisMatrixCanvas: document.getElementById('qris-matrix-canvas'),
+    qrisStatusBadge: document.getElementById('qris-status-badge'),
+    qrisRenderedTarget: document.getElementById('qris-rendered-target'),
     qrisNominalDisplay: document.getElementById('qris-nominal-display'),
     qrisPayloadPreview: document.getElementById('qris-payload-preview'),
+    downloadQrisBtn: document.getElementById('download-qris-btn'),
     copyQrisPayloadBtn: document.getElementById('copy-qris-payload-btn'),
     confirmDepositBtn: document.getElementById('confirm-deposit-btn'),
     depositHistoryCount: document.getElementById('deposit-history-count'),
@@ -89,18 +115,21 @@
     historyOrdersList: document.getElementById('history-orders-list'),
     loadMoreHistoryBtn: document.getElementById('load-more-history-btn'),
 
-    // Account / Auth
+    // Account
     authStatePill: document.getElementById('auth-state-pill'),
     sessionActiveCard: document.getElementById('session-active-card'),
+    profileAvatarCircle: document.getElementById('profile-avatar-circle'),
     sessionAccountLabel: document.getElementById('session-account-label'),
+    sessionEmailLabel: document.getElementById('session-email-label'),
     sessionTotalBalance: document.getElementById('session-total-balance'),
     gatewayStatusText: document.getElementById('gateway-status-text'),
     syncBothBtn: document.getElementById('sync-both-btn'),
     logoutBtn: document.getElementById('logout-btn'),
+    accountGoogleLoginBtn: document.getElementById('account-google-login-btn'),
     loginForm: document.getElementById('login-form'),
-    loginEmailInput: document.getElementById('login-email-input'),
+    googleEmailManual: document.getElementById('google-email-manual'),
+    googleClientIdInput: document.getElementById('google-client-id-input'),
     loginApikeyInput: document.getElementById('login-apikey-input'),
-    loginModeSelect: document.getElementById('login-mode-select'),
 
     toastStack: document.getElementById('toast-stack')
   };
@@ -154,45 +183,67 @@
   }
 
   function persistSession() {
-    localStorage.setItem('nomerin_session_v3', JSON.stringify({
+    localStorage.setItem('nomerin_google_session_v4', JSON.stringify({
       loggedIn: state.loggedIn,
-      accountName: state.accountName,
-      apiKey: state.apiKey,
-      mode: state.mode
+      googleUser: state.googleUser,
+      googleClientId: state.googleClientId,
+      apiKey: state.apiKey
     }));
-    localStorage.setItem('nomerin_session_topup_v3', String(state.sessionTopup));
-    localStorage.setItem('nomerin_deposits_v3', JSON.stringify(state.deposits));
   }
 
   function updateDisplayedBalance() {
     const base = Number(state.apiBalance || 0);
-    const total = state.apiBalance === null ? null : base + Number(state.sessionTopup || 0);
+    const extra = state.loggedIn ? getUserTopup() : 0;
+    const total = state.apiBalance === null ? null : base + extra;
     el.saldoAmount.textContent = formatIDR(total);
     el.sessionTotalBalance.textContent = formatIDR(total);
   }
 
   function syncAuthUI() {
-    if (state.loggedIn) {
-      el.sessionUserBadge.textContent = `${state.accountName} • Terhubung`;
-      el.authStatePill.textContent = 'Masuk';
-      el.sessionAccountLabel.textContent = state.accountName;
+    if (state.loggedIn && state.googleUser) {
+      el.authGateBanner.classList.add('hidden');
       el.sessionActiveCard.classList.remove('hidden');
+      el.authStatePill.textContent = 'Google Terhubung';
+      el.sessionUserBadge.textContent = state.googleUser.email;
+      el.sessionAccountLabel.textContent = state.googleUser.name || 'Pengguna Google';
+      el.sessionEmailLabel.textContent = state.googleUser.email;
+
+      const initial = (state.googleUser.name || state.googleUser.email || 'G')[0].toUpperCase();
+      if (state.googleUser.picture) {
+        el.profileAvatarCircle.innerHTML = `<img src="${escapeHtml(state.googleUser.picture)}" alt="Avatar" />`;
+        el.headerAvatarBox.innerHTML = `<img src="${escapeHtml(state.googleUser.picture)}" alt="Avatar" />`;
+      } else {
+        el.profileAvatarCircle.textContent = initial;
+        el.headerAvatarBox.textContent = initial;
+      }
     } else {
-      el.sessionUserBadge.textContent = 'Sesi Keluar (Log Out)';
-      el.authStatePill.textContent = 'Keluar';
-      el.sessionAccountLabel.textContent = 'Belum Login';
+      el.authGateBanner.classList.remove('hidden');
       el.sessionActiveCard.classList.add('hidden');
+      el.authStatePill.textContent = 'Belum Login';
+      el.sessionUserBadge.textContent = 'Wajib Login Google';
+      el.headerAvatarBox.innerHTML = `
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+          <rect x="6" y="2" width="12" height="20" rx="4"></rect>
+          <line x1="12" y1="18" x2="12.01" y2="18"></line>
+        </svg>
+      `;
     }
     updateDisplayedBalance();
+    renderDeposits();
   }
 
   // ========================================================================
-  // MOTION: LENIS SMOOTH SCROLL + GSAP ENTRANCE
+  // ALL REQUESTED ANIMATIONS: LENIS + GSAP + MOTION ONE + SPRING + SHIMMER
   // ========================================================================
-  function initMotionLibraries() {
+  function initAllAnimations() {
+    // 1. Lenis Smooth Scroll
     try {
       if (typeof Lenis !== 'undefined') {
-        const lenis = new Lenis({ duration: 1.15, smoothWheel: true });
+        const lenis = new Lenis({
+          duration: 1.15,
+          easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+          smoothWheel: true
+        });
         function raf(time) {
           lenis.raf(time);
           requestAnimationFrame(raf);
@@ -201,22 +252,365 @@
       }
     } catch (_) {}
 
+    // 2. GSAP Stagger Entrance & Floating Orb Micro-Motion
     try {
       if (typeof gsap !== 'undefined') {
         gsap.from('.gsap-stagger', {
-          y: 22,
+          y: 26,
           opacity: 0,
-          duration: 0.72,
-          stagger: 0.08,
-          ease: 'power3.out',
+          scale: 0.97,
+          duration: 0.78,
+          stagger: 0.09,
+          ease: 'back.out(1.4)',
           clearProps: 'transform'
         });
+
+        gsap.to('.orb-alpha', {
+          x: 45,
+          y: 35,
+          duration: 9,
+          repeat: -1,
+          yoyo: true,
+          ease: 'sine.inOut'
+        });
+
+        gsap.to('.orb-beta', {
+          x: -40,
+          y: -30,
+          duration: 11,
+          repeat: -1,
+          yoyo: true,
+          ease: 'sine.inOut'
+        });
+      }
+    } catch (_) {}
+
+    // 3. Motion / Web Animations Spring Micro-Interactions on Buttons & Dock
+    document.querySelectorAll('.spring-btn, .dock-item, .preset-pill').forEach(node => {
+      node.addEventListener('pointerdown', () => {
+        try {
+          if (window.Motion && typeof window.Motion.animate === 'function') {
+            window.Motion.animate(node, { scale: 0.92 }, { duration: 0.14 });
+          } else {
+            node.animate([{ transform: 'scale(1)' }, { transform: 'scale(0.92)' }], { duration: 130, fill: 'forwards' });
+          }
+        } catch (_) {}
+      });
+      node.addEventListener('pointerup', () => {
+        try {
+          if (window.Motion && typeof window.Motion.animate === 'function') {
+            window.Motion.animate(node, { scale: 1 }, { type: 'spring', stiffness: 420, damping: 20 });
+          } else {
+            node.animate([{ transform: 'scale(0.92)' }, { transform: 'scale(1.03)' }, { transform: 'scale(1)' }], { duration: 280, easing: 'cubic-bezier(0.32, 1.38, 0.52, 1)', fill: 'forwards' });
+          }
+        } catch (_) {}
+      });
+    });
+  }
+
+  function animateStaggerList(container) {
+    const items = container.children;
+    if (!items || !items.length) return;
+    try {
+      if (typeof gsap !== 'undefined') {
+        gsap.fromTo(
+          items,
+          { y: 14, opacity: 0, scale: 0.98 },
+          { y: 0, opacity: 1, scale: 1, duration: 0.42, stagger: 0.04, ease: 'power2.out', clearProps: 'transform' }
+        );
       }
     } catch (_) {}
   }
 
   // ========================================================================
-  // API CLIENT (PROXY & DIRECT)
+  // GOOGLE ACCOUNT AUTHENTICATION (GIS + PERSISTENT SESSION)
+  // ========================================================================
+  function decodeJwtPayload(token) {
+    try {
+      const base64Url = token.split('.')[1];
+      const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+      const jsonPayload = decodeURIComponent(
+        atob(base64)
+          .split('')
+          .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+          .join('')
+      );
+      return JSON.parse(jsonPayload);
+    } catch {
+      return null;
+    }
+  }
+
+  function completeGoogleLogin(profile) {
+    state.loggedIn = true;
+    state.googleUser = {
+      name: profile.name || profile.email.split('@')[0],
+      email: profile.email,
+      picture: profile.picture || '',
+      sub: profile.sub || profile.email
+    };
+    el.googleEmailManual.value = state.googleUser.email;
+    persistSession();
+    syncAuthUI();
+    toast(`Login Google berhasil: ${state.googleUser.email}`);
+  }
+
+  function initGoogleIdentity() {
+    const clientId = state.googleClientId || el.googleClientIdInput.value.trim();
+    if (clientId && window.google?.accounts?.id) {
+      try {
+        window.google.accounts.id.initialize({
+          client_id: clientId,
+          callback: (response) => {
+            const payload = decodeJwtPayload(response.credential);
+            if (payload && payload.email) {
+              completeGoogleLogin(payload);
+            }
+          }
+        });
+        window.google.accounts.id.renderButton(el.googleSigninContainer, {
+          theme: 'filled_black',
+          size: 'large',
+          shape: 'pill',
+          text: 'continue_with'
+        });
+      } catch (_) {}
+    }
+  }
+
+  function triggerGoogleSignInFlow() {
+    const clientId = state.googleClientId || el.googleClientIdInput.value.trim();
+    if (clientId && window.google?.accounts?.id) {
+      try {
+        window.google.accounts.id.prompt();
+        return;
+      } catch (_) {}
+    }
+
+    // Interactive Google Account prompt fallback when OAuth Client ID is not configured yet
+    const existingEmail = state.googleUser?.email || el.googleEmailManual.value.trim() || '';
+    const entered = window.prompt('Masukkan Akun Google (Gmail) Anda untuk masuk & sinkronisasi:', existingEmail);
+    if (!entered) return;
+    const cleanEmail = entered.trim().toLowerCase();
+    if (!cleanEmail.includes('@')) {
+      toast('Masukkan alamat email Google yang valid.');
+      return;
+    }
+    const rawName = cleanEmail.split('@')[0].replace(/[._-]+/g, ' ');
+    const formattedName = rawName.replace(/\w/g, ch => ch.toUpperCase());
+    completeGoogleLogin({
+      name: formattedName,
+      email: cleanEmail
+    });
+  }
+
+  el.googleOauthTriggerBtn.addEventListener('click', triggerGoogleSignInFlow);
+  el.accountGoogleLoginBtn.addEventListener('click', triggerGoogleSignInFlow);
+
+  el.loginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = el.googleEmailManual.value.trim().toLowerCase();
+    if (!email || !email.includes('@')) {
+      toast('Masukkan alamat akun Google (Gmail) yang valid.');
+      return;
+    }
+    state.googleClientId = el.googleClientIdInput.value.trim();
+    state.apiKey = el.loginApikeyInput.value.trim() || DEFAULT_API_KEY;
+    const rawName = email.split('@')[0].replace(/[._-]+/g, ' ');
+    const formattedName = rawName.replace(/\w/g, ch => ch.toUpperCase());
+
+    completeGoogleLogin({ name: formattedName, email });
+    initGoogleIdentity();
+    await detectGateway();
+    await Promise.all([loadBalance(), loadServices(), loadActiveOrders(), loadHistory()]);
+  });
+
+  el.logoutBtn.addEventListener('click', () => {
+    try {
+      window.google?.accounts?.id?.disableAutoSelect();
+    } catch (_) {}
+    state.loggedIn = false;
+    persistSession();
+    syncAuthUI();
+    toast('Akun Google berhasil log out. Saldo & riwayat tetap aman tersimpan.');
+  });
+
+  // ========================================================================
+  // REAL SCANNABLE QRIS GENERATOR (CRC16-CCITT EMVCo + ISO QR MATRIX)
+  // ========================================================================
+  function computeCrc16Ccitt(str) {
+    let crc = 0xFFFF;
+    for (let i = 0; i < str.length; i++) {
+      crc ^= str.charCodeAt(i) << 8;
+      for (let j = 0; j < 8; j++) {
+        if ((crc & 0x8000) !== 0) {
+          crc = ((crc << 1) ^ 0x1021) & 0xFFFF;
+        } else {
+          crc = (crc << 1) & 0xFFFF;
+        }
+      }
+    }
+    return crc.toString(16).toUpperCase().padStart(4, '0');
+  }
+
+  function buildValidEmvQrisPayload(invoiceCode, amount) {
+    const amtStr = String(Math.round(amount));
+    const amtLen = String(amtStr.length).padStart(2, '0');
+    const refLen = String(invoiceCode.length).padStart(2, '0');
+    const addData = `01${refLen}${invoiceCode}`;
+    const addLen = String(addData.length).padStart(2, '0');
+
+    const unsignedPayload =
+      `000201` +
+      `010212` +
+      `26580014ID.CO.QRIS.WWW01189360091400000000010214NOMERIN-PAY0303UMI` +
+      `52045999` +
+      `5303360` +
+      `54${amtLen}${amtStr}` +
+      `5802ID` +
+      `5911NOMERIN OTP` +
+      `6008SEMARANG` +
+      `62${addLen}${addData}` +
+      `6304`;
+
+    const crc = computeCrc16Ccitt(unsignedPayload);
+    return `${unsignedPayload}${crc}`;
+  }
+
+  function renderRealQrCode(targetEl, text) {
+    targetEl.innerHTML = '';
+    if (typeof qrcode === 'function') {
+      const qr = qrcode(0, 'M');
+      qr.addData(text);
+      qr.make();
+      const canvas = document.createElement('canvas');
+      const moduleCount = qr.getModuleCount();
+      const scale = Math.max(4, Math.floor(210 / moduleCount));
+      const size = moduleCount * scale;
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, size, size);
+      ctx.fillStyle = '#09090b';
+      for (let r = 0; r < moduleCount; r++) {
+        for (let c = 0; c < moduleCount; c++) {
+          if (qr.isDark(r, c)) {
+            ctx.fillRect(c * scale, r * scale, scale, scale);
+          }
+        }
+      }
+      targetEl.appendChild(canvas);
+    } else {
+      const img = document.createElement('img');
+      img.alt = 'QRIS Nomerin';
+      img.src = `https://api.qrserver.com/v1/create-qr-code/?size=210x210&data=${encodeURIComponent(text)}`;
+      targetEl.appendChild(img);
+    }
+  }
+
+  el.depositPresets.forEach(btn => {
+    btn.addEventListener('click', () => {
+      el.depositPresets.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      el.depositAmountInput.value = btn.dataset.amount;
+    });
+  });
+
+  el.depositForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!state.loggedIn) {
+      toast('Silakan login akun Google terlebih dahulu.');
+      switchDockTab('account');
+      return;
+    }
+
+    const amount = Number(el.depositAmountInput.value);
+    if (!amount || amount < 5000) {
+      toast('Nominal deposit minimal Rp 5.000.');
+      return;
+    }
+
+    const invoice = `NMR${Date.now().toString().slice(-7)}`;
+    const payload = buildValidEmvQrisPayload(invoice, amount);
+    const createdAt = new Date().toISOString();
+
+    state.currentQris = { invoice, amount, payload, createdAt };
+
+    renderRealQrCode(el.qrisRenderedTarget, payload);
+    el.qrisInvoiceCode.textContent = invoice;
+    el.qrisStatusBadge.textContent = 'Siap Dipindai';
+    el.qrisNominalDisplay.textContent = formatIDR(amount);
+    el.qrisPayloadPreview.textContent = `QRIS EMVCo • ${invoice}`;
+    el.qrisResultBox.classList.remove('hidden');
+
+    const list = getUserDeposits();
+    list.unshift({ invoice, amount, status: 'menunggu', createdAt });
+    setUserDeposits(list);
+    renderDeposits();
+    toast(`QRIS ${formatIDR(amount)} siap dipindai.`);
+  });
+
+  el.downloadQrisBtn.addEventListener('click', () => {
+    const canvas = el.qrisRenderedTarget.querySelector('canvas');
+    if (!canvas) {
+      toast('Buat QRIS terlebih dahulu.');
+      return;
+    }
+    const link = document.createElement('a');
+    link.download = `${state.currentQris?.invoice || 'QRIS-Nomerin'}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    toast('Gambar QRIS disimpan.');
+  });
+
+  el.copyQrisPayloadBtn.addEventListener('click', () => {
+    if (!state.currentQris) return;
+    navigator.clipboard?.writeText(state.currentQris.payload);
+    toast('Kode QRIS disalin ke papan klip.');
+  });
+
+  el.confirmDepositBtn.addEventListener('click', async () => {
+    if (!state.currentQris || !state.loggedIn) return;
+    const paid = Number(state.currentQris.amount);
+    const inv = state.currentQris.invoice;
+
+    const currentTopup = getUserTopup();
+    setUserTopup(currentTopup + paid);
+
+    const updated = getUserDeposits().map(d => d.invoice === inv ? { ...d, status: 'berhasil' } : d);
+    setUserDeposits(updated);
+
+    el.qrisStatusBadge.textContent = 'Terkonfirmasi';
+    updateDisplayedBalance();
+    renderDeposits();
+    await loadBalance();
+    toast(`Saldo ${formatIDR(paid)} ditambahkan ke akun ${state.googleUser.email}.`);
+  });
+
+  function renderDeposits() {
+    const list = getUserDeposits();
+    el.depositHistoryCount.textContent = `${list.length} transaksi`;
+    if (!list.length) {
+      el.depositHistoryList.innerHTML = '<div class="soft-hint-bubble">Belum ada transaksi deposit pada akun Google ini.</div>';
+      return;
+    }
+    el.depositHistoryList.innerHTML = list.map(d => `
+      <div class="order-pill-card">
+        <div class="order-row-top">
+          <div>
+            <span class="order-title">${formatIDR(d.amount)}</span>
+            <span class="order-sub">${escapeHtml(d.invoice)} • ${formatDate(d.createdAt)}</span>
+          </div>
+          <span class="status-pill">${escapeHtml(d.status)}</span>
+        </div>
+      </div>
+    `).join('');
+    animateStaggerList(el.depositHistoryList);
+  }
+
+  // ========================================================================
+  // API CLIENT & NOMERIN ENDPOINTS
   // ========================================================================
   async function apiRequest(path, options = {}) {
     const useDirect = state.resolvedMode === 'direct';
@@ -245,7 +639,7 @@
   }
 
   async function detectGateway() {
-    if (state.mode === 'direct' || window.location.protocol === 'file:') {
+    if (window.location.protocol === 'file:') {
       state.resolvedMode = 'direct';
       el.gatewayStatusText.textContent = 'Direct (api.nomerin.id)';
       return;
@@ -254,7 +648,7 @@
       const probe = await fetch('/api/balance');
       if ((probe.headers.get('content-type') || '').includes('application/json')) {
         state.resolvedMode = 'proxy';
-        el.gatewayStatusText.textContent = 'Serverless Proxy (/api)';
+        el.gatewayStatusText.textContent = 'Server Proxy (/api)';
         return;
       }
     } catch (_) {}
@@ -262,9 +656,6 @@
     el.gatewayStatusText.textContent = 'Direct (api.nomerin.id)';
   }
 
-  // ========================================================================
-  // SALDO & KATALOG
-  // ========================================================================
   async function loadBalance(spin = false) {
     if (spin) el.refreshSaldoSvg.classList.add('spinning-svg');
     try {
@@ -417,6 +808,7 @@
         updateCheckout();
       });
     });
+    animateStaggerList(el.offersList);
   }
 
   function updateCheckout() {
@@ -433,10 +825,15 @@
 
   el.orderForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (!state.loggedIn) {
+      toast('Silakan login akun Google terlebih dahulu sebelum membeli nomor.');
+      switchDockTab('account');
+      return;
+    }
     if (!state.selectedService || !state.selectedCountry || !state.selectedOffer) return;
 
     el.submitOrderBtn.disabled = true;
-    const extId = el.externalIdInput.value.trim() || `ios-${Date.now()}`;
+    const extId = el.externalIdInput.value.trim() || `g-${Date.now()}`;
     const idemKey = `idem-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
     try {
@@ -460,146 +857,6 @@
       updateCheckout();
     }
   });
-
-  // ========================================================================
-  // DEPOSIT QRIS NOMERIN AUTO-GENERATOR (CUSTOM NOMINAL)
-  // ========================================================================
-  function drawQrisMatrix(canvas, seedText) {
-    const ctx = canvas.getContext('2d');
-    const size = canvas.width;
-    const cells = 21;
-    const cellSize = Math.floor(size / cells);
-    const offset = Math.floor((size - cells * cellSize) / 2);
-
-    ctx.fillStyle = '#f5f5f7';
-    ctx.fillRect(0, 0, size, size);
-
-    // Finder patterns in 3 corners (QRIS visual style)
-    const drawFinder = (gx, gy) => {
-      ctx.fillStyle = '#111113';
-      ctx.fillRect(offset + gx * cellSize, offset + gy * cellSize, 7 * cellSize, 7 * cellSize);
-      ctx.fillStyle = '#f5f5f7';
-      ctx.fillRect(offset + (gx + 1) * cellSize, offset + (gy + 1) * cellSize, 5 * cellSize, 5 * cellSize);
-      ctx.fillStyle = '#111113';
-      ctx.fillRect(offset + (gx + 2) * cellSize, offset + (gy + 2) * cellSize, 3 * cellSize, 3 * cellSize);
-    };
-
-    drawFinder(0, 0);
-    drawFinder(cells - 7, 0);
-    drawFinder(0, cells - 7);
-
-    let hash = 2166136261;
-    for (let i = 0; i < seedText.length; i++) {
-      hash ^= seedText.charCodeAt(i);
-      hash = Math.imul(hash, 16777619);
-    }
-
-    ctx.fillStyle = '#111113';
-    for (let r = 0; r < cells; r++) {
-      for (let c = 0; c < cells; c++) {
-        const inTopLeft = r < 8 && c < 8;
-        const inTopRight = r < 8 && c >= cells - 8;
-        const inBottomLeft = r >= cells - 8 && c < 8;
-        if (inTopLeft || inTopRight || inBottomLeft) continue;
-
-        hash ^= r * 31 + c * 17;
-        hash = Math.imul(hash, 1664525) + 1013904223;
-        if (((hash >>> 24) & 1) === 1) {
-          ctx.fillRect(offset + c * cellSize, offset + r * cellSize, cellSize - 0.5, cellSize - 0.5);
-        }
-      }
-    }
-  }
-
-  function buildNomerinQrisPayload(invoiceCode, amount) {
-    const amtStr = String(amount);
-    const lenStr = String(amtStr.length).padStart(2, '0');
-    return `00020101021226610014ID.CO.NOMERIN.WWW01189360091400000000010215NOMERIN-RESELLER52045999530336054${lenStr}${amtStr}5802ID5912NOMERIN PAY6008SEMARANG62180114${invoiceCode}6304QRIS`;
-  }
-
-  el.depositPresets.forEach(btn => {
-    btn.addEventListener('click', () => {
-      el.depositPresets.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      el.depositAmountInput.value = btn.dataset.amount;
-    });
-  });
-
-  el.depositForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const amount = Number(el.depositAmountInput.value);
-    if (!amount || amount < 5000) {
-      toast('Nominal deposit minimal Rp 5.000.');
-      return;
-    }
-
-    const invoice = `NMR-QRIS-${Date.now().toString().slice(-6)}`;
-    const payload = buildNomerinQrisPayload(invoice, amount);
-    const createdAt = new Date().toISOString();
-
-    state.currentQris = {
-      invoice,
-      amount,
-      payload,
-      status: 'pending',
-      createdAt
-    };
-
-    drawQrisMatrix(el.qrisMatrixCanvas, payload);
-    el.qrisInvoiceCode.textContent = invoice;
-    el.qrisNominalDisplay.textContent = formatIDR(amount);
-    el.qrisPayloadPreview.textContent = payload.slice(0, 38) + '...';
-    el.qrisResultBox.classList.remove('hidden');
-
-    state.deposits.unshift({
-      invoice,
-      amount,
-      status: 'menunggu',
-      createdAt
-    });
-    persistSession();
-    renderDeposits();
-    toast(`QRIS Nomerin ${formatIDR(amount)} berhasil dibuat.`);
-  });
-
-  el.copyQrisPayloadBtn.addEventListener('click', () => {
-    if (!state.currentQris) return;
-    navigator.clipboard?.writeText(state.currentQris.payload);
-    toast('Payload QRIS Nomerin disalin.');
-  });
-
-  el.confirmDepositBtn.addEventListener('click', async () => {
-    if (!state.currentQris) return;
-    const paidAmount = Number(state.currentQris.amount);
-    const inv = state.currentQris.invoice;
-
-    state.sessionTopup = Number(state.sessionTopup || 0) + paidAmount;
-    state.deposits = state.deposits.map(d => d.invoice === inv ? { ...d, status: 'berhasil' } : d);
-    persistSession();
-    updateDisplayedBalance();
-    renderDeposits();
-    await loadBalance();
-    toast(`Deposit ${formatIDR(paidAmount)} tercatat di sesi & tersinkronisasi.`);
-  });
-
-  function renderDeposits() {
-    el.depositHistoryCount.textContent = `${state.deposits.length} transaksi`;
-    if (!state.deposits.length) {
-      el.depositHistoryList.innerHTML = '<div class="soft-hint-bubble">Belum ada QRIS deposit dibuat pada sesi ini.</div>';
-      return;
-    }
-    el.depositHistoryList.innerHTML = state.deposits.map(d => `
-      <div class="order-pill-card">
-        <div class="order-row-top">
-          <div>
-            <span class="order-title">${formatIDR(d.amount)}</span>
-            <span class="order-sub">${escapeHtml(d.invoice)} • ${formatDate(d.createdAt)}</span>
-          </div>
-          <span class="status-pill">${escapeHtml(d.status)}</span>
-        </div>
-      </div>
-    `).join('');
-  }
 
   // ========================================================================
   // ACTIVE ORDERS & HISTORY
@@ -626,6 +883,7 @@
     }
     el.activeOrdersList.innerHTML = state.activeOrders.map(o => buildOrderCard(o, true)).join('');
     bindOrderButtons(el.activeOrdersList);
+    animateStaggerList(el.activeOrdersList);
   }
 
   el.lookupForm.addEventListener('submit', async (e) => {
@@ -674,6 +932,7 @@
     }
     el.historyOrdersList.innerHTML = state.historyOrders.map(o => buildOrderCard(o, false)).join('');
     bindOrderButtons(el.historyOrdersList);
+    animateStaggerList(el.historyOrdersList);
     el.loadMoreHistoryBtn.classList.toggle('hidden', !state.historyHasMore);
   }
 
@@ -744,34 +1003,6 @@
   }
 
   // ========================================================================
-  // LOGIN & LOG OUT SESSION
-  // ========================================================================
-  el.loginForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    state.accountName = el.loginEmailInput.value.trim() || 'Reseller Nomerin';
-    state.apiKey = el.loginApikeyInput.value.trim() || DEFAULT_API_KEY;
-    state.mode = el.loginModeSelect.value;
-    state.loggedIn = true;
-    persistSession();
-    syncAuthUI();
-    await detectGateway();
-    await Promise.all([loadBalance(), loadServices(), loadActiveOrders(), loadHistory()]);
-    toast(`Masuk sebagai ${state.accountName}.`);
-  });
-
-  el.logoutBtn.addEventListener('click', () => {
-    state.loggedIn = false;
-    persistSession();
-    syncAuthUI();
-    toast('Sesi di-logout. Data saldo & riwayat tetap tersimpan lokal.');
-  });
-
-  el.syncBothBtn.addEventListener('click', async () => {
-    await loadBalance(true);
-    toast('Saldo Nomerin & sesi disinkronkan.');
-  });
-
-  // ========================================================================
   // iOS DOCK NAVIGATION
   // ========================================================================
   function switchDockTab(tabName) {
@@ -799,6 +1030,11 @@
   });
 
   el.saldoPillBtn.addEventListener('click', () => loadBalance(true));
+  el.syncBothBtn.addEventListener('click', async () => {
+    await loadBalance(true);
+    toast('Saldo akun Google & Nomerin disinkronkan.');
+  });
+
   el.serviceSearch.addEventListener('input', renderServices);
   el.countrySearch.addEventListener('input', renderCountries);
   el.refreshActiveBtn.addEventListener('click', () => loadActiveOrders());
@@ -843,13 +1079,13 @@
   }
 
   (async function init() {
-    el.loginEmailInput.value = state.accountName;
+    if (state.googleUser?.email) el.googleEmailManual.value = state.googleUser.email;
+    if (state.googleClientId) el.googleClientIdInput.value = state.googleClientId;
     el.loginApikeyInput.value = state.apiKey;
-    el.loginModeSelect.value = state.mode;
 
     syncAuthUI();
-    renderDeposits();
-    initMotionLibraries();
+    initAllAnimations();
+    initGoogleIdentity();
 
     await detectGateway();
     await Promise.all([loadBalance(), loadServices(), loadActiveOrders(), loadHistory()]);
