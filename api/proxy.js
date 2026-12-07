@@ -30,7 +30,6 @@ module.exports = async (req, res) => {
     return res.status(200).end();
   }
 
-  // Extract sub-path from query or URL
   const rawUrl = req.url || '';
   const urlObj = new URL(rawUrl, 'http://localhost');
   let subPath = urlObj.searchParams.get('path') || '';
@@ -39,7 +38,6 @@ module.exports = async (req, res) => {
   }
   subPath = subPath.replace(/^\/+/, '');
 
-  // Handle Webhook endpoint: /api/webhook
   if (subPath === 'webhook' && req.method === 'POST') {
     const signature = req.headers['x-nomerin-signature'];
     const rawBody = typeof req.body === 'string' ? req.body : JSON.stringify(req.body || {});
@@ -49,7 +47,6 @@ module.exports = async (req, res) => {
     return res.status(200).json({ received: true });
   }
 
-  // Build query string excluding internal 'path' param
   const forwardParams = new URLSearchParams();
   for (const [key, value] of urlObj.searchParams.entries()) {
     if (key !== 'path') forwardParams.append(key, value);
