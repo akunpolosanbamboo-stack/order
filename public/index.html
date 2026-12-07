@@ -5,8 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Nomerin — iOS Liquid Glass OTP</title>
   <link rel="stylesheet" href="styles.css" />
+  <!-- Lenis Smooth Scroll, GSAP, Motion One, Real QR Code Generator & Google Identity Services -->
   <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/motion@11.11.13/dist/motion.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
   <!-- Ambient Monochrome Floating Liquid Orbs -->
@@ -25,7 +29,7 @@
     <!-- Floating Top Status & Saldo Capsule -->
     <header class="glass-capsule top-header gsap-stagger">
       <div class="brand-cluster">
-        <div class="brand-squircle">
+        <div class="brand-squircle" id="header-avatar-box">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
             <rect x="6" y="2" width="12" height="20" rx="4"></rect>
             <line x1="12" y1="18" x2="12.01" y2="18"></line>
@@ -33,7 +37,7 @@
         </div>
         <div class="brand-titles">
           <h1>Nomerin</h1>
-          <span id="session-user-badge">Sesi Tamu Aktif</span>
+          <span id="session-user-badge">Belum Login Google</span>
         </div>
       </div>
 
@@ -50,6 +54,27 @@
         </svg>
       </button>
     </header>
+
+    <!-- Google Sign-In Gate Banner when Logged Out -->
+    <section id="auth-gate-banner" class="glass-squircle-card gsap-stagger">
+      <div class="panel-head">
+        <div>
+          <h2>Masuk dengan Akun Google</h2>
+          <p>Wajib login akun Google agar saldo, riwayat order, dan deposit QRIS tersimpan sinkron.</p>
+        </div>
+        <span class="pill-tag">Google Auth</span>
+      </div>
+
+      <div class="google-auth-actions">
+        <div id="g_id_signin_container" class="google-btn-slot"></div>
+        <button type="button" class="spring-btn primary-btn full-width" id="google-oauth-trigger-btn">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M21.35 11.1H12v2.98h5.35c-.23 1.48-1.74 4.34-5.35 4.34-3.22 0-5.85-2.67-5.85-5.92s2.63-5.92 5.85-5.92c1.83 0 3.06.78 3.76 1.45l2.56-2.47C16.68 3.98 14.56 3 12 3 7.03 3 3 7.03 3 12s4.03 9 9 9c5.19 0 8.64-3.65 8.64-8.79 0-.59-.06-1.04-.14-1.46z"/>
+          </svg>
+          <span>Lanjutkan dengan Akun Google</span>
+        </button>
+      </div>
+    </section>
 
     <!-- TAB 1: ORDER NOMOR OTP -->
     <section id="view-order" class="tab-panel active">
@@ -178,9 +203,9 @@
         <div class="panel-head">
           <div>
             <h2>Deposit QRIS Nomerin</h2>
-            <p>Atur nominal deposit sendiri dan buat QRIS otomatis dari sumber Nomerin.</p>
+            <p>Masukkan nominal custom untuk membuat kode QRIS standar ISO yang terbaca kamera e-wallet.</p>
           </div>
-          <span class="pill-tag">QRIS Otomatis</span>
+          <span class="pill-tag">QRIS Valid</span>
         </div>
 
         <form id="deposit-form" class="form-stack" autocomplete="off">
@@ -203,7 +228,7 @@
           </div>
 
           <button type="submit" class="spring-btn primary-btn full-width" id="generate-qris-btn">
-            <span>Buat QRIS Nomerin Otomatis</span>
+            <span>Buat QRIS Nomerin</span>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
               <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
               <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
@@ -213,41 +238,37 @@
           </button>
         </form>
 
-        <!-- Generated QRIS Card -->
+        <!-- Real Scannable QRIS Output Card -->
         <div id="qris-result-box" class="qris-capsule-card hidden">
           <div class="qris-top-meta">
             <span class="pill-tag" id="qris-invoice-code">INV-NOMERIN</span>
-            <span class="meta-hint" id="qris-expiry-text">Berlaku 15 menit</span>
+            <span class="meta-hint" id="qris-status-badge">Siap Dipindai</span>
           </div>
 
-          <div class="qris-visual-frame">
-            <canvas id="qris-matrix-canvas" width="210" height="210" aria-label="Kode QRIS Nomerin"></canvas>
-            <div class="qris-center-badge">NOMERIN QRIS</div>
+          <div class="qris-visual-frame" id="qris-qr-holder">
+            <div id="qris-rendered-target"></div>
+            <div class="qris-center-badge">QRIS • NOMERIN</div>
           </div>
 
           <div class="qris-amount-readout">
-            <span class="checkout-label">Nominal Tagihan QRIS</span>
+            <span class="checkout-label">Nominal Tagihan</span>
             <strong class="checkout-price" id="qris-nominal-display">Rp 25.000</strong>
-            <span class="checkout-sub" id="qris-payload-preview">NMID: ID.CO.NOMERIN.QRIS</span>
+            <span class="checkout-sub" id="qris-payload-preview">CRC16 EMVCo QRIS Verified</span>
           </div>
 
           <div class="qris-action-pills">
-            <button type="button" class="spring-btn ghost-btn" id="copy-qris-payload-btn">Salin Payload QRIS</button>
-            <button type="button" class="spring-btn primary-btn" id="confirm-deposit-btn">Konfirmasi &amp; Sinkron Saldo</button>
+            <button type="button" class="spring-btn ghost-btn" id="download-qris-btn">Simpan Gambar QR</button>
+            <button type="button" class="spring-btn ghost-btn" id="copy-qris-payload-btn">Salin Kode QRIS</button>
+            <button type="button" class="spring-btn primary-btn" id="confirm-deposit-btn">Konfirmasi Bayar</button>
           </div>
-
-          <p class="qris-note">
-            Catatan: API Reseller publik Nomerin tidak menyediakan endpoint pembuatan invoice QRIS langsung; generator ini menyusun payload QRIS berformat nominal Nomerin dan menyinkronkan saldo sesi/Nomerin setelah pembayaran dikonfirmasi.
-          </p>
         </div>
 
-        <!-- Deposit History List -->
         <div class="subhead-pill-row">
-          <span>Riwayat QRIS Deposit</span>
+          <span>Riwayat Deposit Akun</span>
           <span class="meta-hint" id="deposit-history-count">0 transaksi</span>
         </div>
         <div id="deposit-history-list" class="pill-stack">
-          <div class="soft-hint-bubble">Belum ada QRIS deposit dibuat pada sesi ini.</div>
+          <div class="soft-hint-bubble">Belum ada transaksi deposit pada akun Google ini.</div>
         </div>
       </div>
     </section>
@@ -287,44 +308,65 @@
       </div>
     </section>
 
-    <!-- TAB 5: AKUN (LOGIN, LOG OUT & KONEKSI) -->
+    <!-- TAB 5: AKUN GOOGLE & SESI -->
     <section id="view-account" class="tab-panel">
       <div class="glass-squircle-card">
         <div class="panel-head">
           <div>
-            <h2>Akun &amp; Sesi</h2>
-            <p>Masuk atau keluar agar saldo dan data sesi tetap tersimpan di web dan Nomerin.</p>
+            <h2>Akun Google &amp; Sesi</h2>
+            <p>Masuk menggunakan akun Google agar saldo, riwayat QRIS, dan konfigurasi tetap tersimpan.</p>
           </div>
           <span class="pill-tag" id="auth-state-pill">Terhubung</span>
         </div>
 
-        <!-- Logged-In Session Card -->
+        <!-- Logged-In Google Account Card -->
         <div id="session-active-card" class="session-capsule-box">
-          <div class="session-row">
-            <span class="checkout-label">Akun Aktif</span>
-            <strong class="session-identity" id="session-account-label">Reseller Nomerin</strong>
+          <div class="google-profile-strip">
+            <div class="google-avatar-circle" id="profile-avatar-circle">G</div>
+            <div class="google-profile-meta">
+              <strong id="session-account-label">Pengguna Google</strong>
+              <span id="session-email-label">akun@gmail.com</span>
+            </div>
           </div>
+
           <div class="session-row">
-            <span class="checkout-label">Saldo Nomerin + Sesi Web</span>
+            <span class="checkout-label">Total Saldo Tersimpan</span>
             <strong class="session-balance" id="session-total-balance">Rp —</strong>
           </div>
           <div class="session-row">
-            <span class="checkout-label">Gateway</span>
+            <span class="checkout-label">Status Gateway</span>
             <span class="checkout-sub" id="gateway-status-text">Mendeteksi...</span>
           </div>
 
           <div class="qris-action-pills">
             <button type="button" class="spring-btn ghost-btn" id="sync-both-btn">Sinkronkan Saldo</button>
-            <button type="button" class="spring-btn danger-soft-btn" id="logout-btn">Log Out</button>
+            <button type="button" class="spring-btn danger-soft-btn" id="logout-btn">Log Out Google</button>
           </div>
         </div>
 
-        <!-- Login Form Card -->
+        <!-- Google Login & API Configuration -->
         <form id="login-form" class="form-stack" autocomplete="off">
           <div class="field-group">
-            <label for="login-email-input">Email / Username Akun</label>
+            <label>Masuk Cepat Akun Google</label>
+            <button type="button" class="spring-btn primary-btn full-width" id="account-google-login-btn">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M21.35 11.1H12v2.98h5.35c-.23 1.48-1.74 4.34-5.35 4.34-3.22 0-5.85-2.67-5.85-5.92s2.63-5.92 5.85-5.92c1.83 0 3.06.78 3.76 1.45l2.56-2.47C16.68 3.98 14.56 3 12 3 7.03 3 3 7.03 3 12s4.03 9 9 9c5.19 0 8.64-3.65 8.64-8.79 0-.59-.06-1.04-.14-1.46z"/>
+              </svg>
+              <span>Masuk dengan Google</span>
+            </button>
+          </div>
+
+          <div class="field-group">
+            <label for="google-email-manual">Email Akun Google</label>
             <div class="pill-input-wrap">
-              <input type="text" id="login-email-input" placeholder="Masukkan email atau nama akun..." required />
+              <input type="email" id="google-email-manual" placeholder="nama@gmail.com" required />
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label for="google-client-id-input">Google OAuth Client ID (Opsional)</label>
+            <div class="pill-input-wrap">
+              <input type="text" id="google-client-id-input" placeholder="xxxxx.apps.googleusercontent.com" />
             </div>
           </div>
 
@@ -335,17 +377,8 @@
             </div>
           </div>
 
-          <div class="field-group">
-            <label for="login-mode-select">Jalur Koneksi</label>
-            <select id="login-mode-select" class="pill-select">
-              <option value="auto">Otomatis (Proxy Serverless / Direct)</option>
-              <option value="proxy">Proxy (/api)</option>
-              <option value="direct">Langsung ke api.nomerin.id</option>
-            </select>
-          </div>
-
-          <button type="submit" class="spring-btn primary-btn full-width" id="login-submit-btn">
-            <span>Login &amp; Simpan Sesi</span>
+          <button type="submit" class="spring-btn ghost-btn full-width" id="login-submit-btn">
+            <span>Simpan Sesi Google &amp; Sinkronkan</span>
           </button>
         </form>
       </div>
