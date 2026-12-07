@@ -1,10 +1,10 @@
 (() => {
-  const DEFAULT_API_KEY = 'nmr_iFXx9ddtpzVCGlgFDxzlCmd1DDTgWRmM2phHQpu5';
-  const DEFAULT_GOOGLE_CLIENT_ID = '1057801967982-a31v9j6ilukrvb8281jlfieed5bjjgpm.apps.googleusercontent.com';
+  const DEFAULT_API_KEY = '';
+  const DEFAULT_GOOGLE_CLIENT_ID = '';
   const DIRECT_BASE_URL = 'https://api.nomerin.id';
 
-  const savedSession = JSON.parse(localStorage.getItem('zyotp_google_session_v11') || 'null');
-  const savedAccounts = JSON.parse(localStorage.getItem('zyotp_saved_google_accounts_v11') || '[]');
+  const savedSession = JSON.parse(localStorage.getItem('zyotp_google_session_v13') || 'null');
+  const savedAccounts = JSON.parse(localStorage.getItem('zyotp_saved_google_accounts_v13') || '[]');
 
   const state = {
     loggedIn: Boolean(savedSession?.loggedIn),
@@ -33,7 +33,7 @@
 
   function userStorageKey(suffix) {
     const id = state.googleUser?.email || 'guest';
-    return `zyotp_v11_${id}_${suffix}`;
+    return `zyotp_v13_${id}_${suffix}`;
   }
 
   function getUserTopup() {
@@ -193,13 +193,13 @@
   }
 
   function persistSession() {
-    localStorage.setItem('zyotp_google_session_v11', JSON.stringify({
+    localStorage.setItem('zyotp_google_session_v13', JSON.stringify({
       loggedIn: state.loggedIn,
       googleUser: state.googleUser,
       googleClientId: state.googleClientId,
       apiKey: state.apiKey
     }));
-    localStorage.setItem('zyotp_saved_google_accounts_v11', JSON.stringify(state.savedAccounts));
+    localStorage.setItem('zyotp_saved_google_accounts_v13', JSON.stringify(state.savedAccounts));
   }
 
   function updateDisplayedBalance() {
@@ -262,7 +262,7 @@
       openAuthModal();
     } else {
       const clientId = (el.googleClientIdInput?.value.trim() || state.googleClientId || DEFAULT_GOOGLE_CLIENT_ID).trim();
-      redirectToAccountsGoogleCom(clientId);
+      redirectToAccountsGoogleCom();
     }
   });
   el.accountOpenModalBtn.addEventListener('click', openAuthModal);
@@ -402,17 +402,10 @@
     });
   }
 
-  function redirectToAccountsGoogleCom(clientId) {
-    // Redirect full-page to accounts.google.com/o/oauth2/v2/auth ("Pilih akun • Lanjutkan ke ZyOTP")
-    // Just like Nomerin's native Google OAuth screen!
-    const redirectUri = `${window.location.origin}/`;
-    const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
-    authUrl.searchParams.set('client_id', clientId);
-    authUrl.searchParams.set('redirect_uri', redirectUri);
-    authUrl.searchParams.set('response_type', 'token');
-    authUrl.searchParams.set('scope', 'openid email profile');
-    authUrl.searchParams.set('prompt', 'select_account');
-    window.location.href = authUrl.toString();
+  function redirectToAccountsGoogleCom() {
+    // Gunakan alur server-side Google Redirect URI (/api/auth/google) persis seperti Socialite/Laravel:
+    // Server menukar authorization code + Client Secret sehingga user login pakai akun Google masing-masing.
+    window.location.href = '/api/auth/google';
   }
 
   async function handleGoogleRedirectReturn() {
@@ -464,7 +457,7 @@
     state.googleClientId = clientId;
     persistSession();
     // Always redirect directly to accounts.google.com/o/oauth2/v2/auth without asking for input
-    redirectToAccountsGoogleCom(clientId);
+    redirectToAccountsGoogleCom();
   });
 
   el.saveConfigBtn.addEventListener('click', async () => {
@@ -738,7 +731,7 @@
       'Accept': 'application/json',
       ...(options.headers || {})
     };
-    if (useDirect) headers['Authorization'] = `Bearer ${state.apiKey}`;
+    if (state.apiKey) headers['Authorization'] = `Bearer ${state.apiKey}`;
     if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
 
     const res = await fetch(url, {
