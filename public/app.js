@@ -2,7 +2,7 @@
   const DEFAULT_API_KEY = 'nmr_iFXx9ddtpzVCGlgFDxzlCmd1DDTgWRmM2phHQpu5';
   const DIRECT_BASE_URL = 'https://api.nomerin.id';
 
-  const savedSession = JSON.parse(localStorage.getItem('nomerin_google_session_v4') || 'null');
+  const savedSession = JSON.parse(localStorage.getItem('zyotp_google_session_v5') || 'null');
 
   const state = {
     loggedIn: Boolean(savedSession?.loggedIn),
@@ -30,7 +30,7 @@
 
   function userStorageKey(suffix) {
     const id = state.googleUser?.email || 'guest';
-    return `nomerin_v4_${id}_${suffix}`;
+    return `zyotp_v5_${id}_${suffix}`;
   }
 
   function getUserTopup() {
@@ -63,6 +63,7 @@
 
     authGateBanner: document.getElementById('auth-gate-banner'),
     googleSigninContainer: document.getElementById('g_id_signin_container'),
+    googleSigninAccountContainer: document.getElementById('g_id_signin_account_container'),
     googleOauthTriggerBtn: document.getElementById('google-oauth-trigger-btn'),
 
     dockItems: document.querySelectorAll('.dock-item'),
@@ -126,10 +127,9 @@
     syncBothBtn: document.getElementById('sync-both-btn'),
     logoutBtn: document.getElementById('logout-btn'),
     accountGoogleLoginBtn: document.getElementById('account-google-login-btn'),
-    loginForm: document.getElementById('login-form'),
-    googleEmailManual: document.getElementById('google-email-manual'),
     googleClientIdInput: document.getElementById('google-client-id-input'),
     loginApikeyInput: document.getElementById('login-apikey-input'),
+    saveConfigBtn: document.getElementById('save-config-btn'),
 
     toastStack: document.getElementById('toast-stack')
   };
@@ -183,7 +183,7 @@
   }
 
   function persistSession() {
-    localStorage.setItem('nomerin_google_session_v4', JSON.stringify({
+    localStorage.setItem('zyotp_google_session_v5', JSON.stringify({
       loggedIn: state.loggedIn,
       googleUser: state.googleUser,
       googleClientId: state.googleClientId,
@@ -205,10 +205,10 @@
       el.sessionActiveCard.classList.remove('hidden');
       el.authStatePill.textContent = 'Google Terhubung';
       el.sessionUserBadge.textContent = state.googleUser.email;
-      el.sessionAccountLabel.textContent = state.googleUser.name || 'Pengguna Google';
+      el.sessionAccountLabel.textContent = state.googleUser.name || 'Akun Google';
       el.sessionEmailLabel.textContent = state.googleUser.email;
 
-      const initial = (state.googleUser.name || state.googleUser.email || 'G')[0].toUpperCase();
+      const initial = (state.googleUser.name || state.googleUser.email || 'Z')[0].toUpperCase();
       if (state.googleUser.picture) {
         el.profileAvatarCircle.innerHTML = `<img src="${escapeHtml(state.googleUser.picture)}" alt="Avatar" />`;
         el.headerAvatarBox.innerHTML = `<img src="${escapeHtml(state.googleUser.picture)}" alt="Avatar" />`;
@@ -220,7 +220,7 @@
       el.authGateBanner.classList.remove('hidden');
       el.sessionActiveCard.classList.add('hidden');
       el.authStatePill.textContent = 'Belum Login';
-      el.sessionUserBadge.textContent = 'Wajib Login Google';
+      el.sessionUserBadge.textContent = 'Login Akun Google';
       el.headerAvatarBox.innerHTML = `
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
           <rect x="6" y="2" width="12" height="20" rx="4"></rect>
@@ -233,10 +233,9 @@
   }
 
   // ========================================================================
-  // ALL REQUESTED ANIMATIONS: LENIS + GSAP + MOTION ONE + SPRING + SHIMMER
+  // ANIMATIONS: LENIS + GSAP + MOTION ONE + SPRING
   // ========================================================================
   function initAllAnimations() {
-    // 1. Lenis Smooth Scroll
     try {
       if (typeof Lenis !== 'undefined') {
         const lenis = new Lenis({
@@ -252,7 +251,6 @@
       }
     } catch (_) {}
 
-    // 2. GSAP Stagger Entrance & Floating Orb Micro-Motion
     try {
       if (typeof gsap !== 'undefined') {
         gsap.from('.gsap-stagger', {
@@ -285,7 +283,6 @@
       }
     } catch (_) {}
 
-    // 3. Motion / Web Animations Spring Micro-Interactions on Buttons & Dock
     document.querySelectorAll('.spring-btn, .dock-item, .preset-pill').forEach(node => {
       node.addEventListener('pointerdown', () => {
         try {
@@ -323,7 +320,7 @@
   }
 
   // ========================================================================
-  // GOOGLE ACCOUNT AUTHENTICATION (GIS + PERSISTENT SESSION)
+  // REAL GOOGLE ACCOUNT OAUTH2 + GOOGLE IDENTITY SERVICES (GIS)
   // ========================================================================
   function decodeJwtPayload(token) {
     try {
@@ -349,90 +346,129 @@
       picture: profile.picture || '',
       sub: profile.sub || profile.email
     };
-    el.googleEmailManual.value = state.googleUser.email;
     persistSession();
     syncAuthUI();
-    toast(`Login Google berhasil: ${state.googleUser.email}`);
+    toast(`Login Akun Google berhasil: ${state.googleUser.email}`);
   }
 
   function initGoogleIdentity() {
     const clientId = state.googleClientId || el.googleClientIdInput.value.trim();
-    if (clientId && window.google?.accounts?.id) {
-      try {
-        window.google.accounts.id.initialize({
-          client_id: clientId,
-          callback: (response) => {
-            const payload = decodeJwtPayload(response.credential);
-            if (payload && payload.email) {
-              completeGoogleLogin(payload);
-            }
+    if (!clientId || !window.google?.accounts?.id) return;
+
+    try {
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        callback: (response) => {
+          const payload = decodeJwtPayload(response.credential);
+          if (payload && payload.email) {
+            completeGoogleLogin(payload);
           }
-        });
-        window.google.accounts.id.renderButton(el.googleSigninContainer, {
-          theme: 'filled_black',
-          size: 'large',
-          shape: 'pill',
-          text: 'continue_with'
-        });
-      } catch (_) {}
-    }
+        }
+      });
+
+      const opts = {
+        theme: 'filled_black',
+        size: 'large',
+        shape: 'pill',
+        text: 'signin_with'
+      };
+      if (el.googleSigninContainer) {
+        el.googleSigninContainer.innerHTML = '';
+        window.google.accounts.id.renderButton(el.googleSigninContainer, opts);
+      }
+      if (el.googleSigninAccountContainer) {
+        el.googleSigninAccountContainer.innerHTML = '';
+        window.google.accounts.id.renderButton(el.googleSigninAccountContainer, opts);
+      }
+    } catch (_) {}
   }
 
-  function triggerGoogleSignInFlow() {
-    const clientId = state.googleClientId || el.googleClientIdInput.value.trim();
-    if (clientId && window.google?.accounts?.id) {
-      try {
+  function openGoogleOAuthPopup(clientId) {
+    return new Promise((resolve, reject) => {
+      if (!window.google?.accounts?.oauth2) {
+        reject(new Error('Google OAuth SDK belum siap'));
+        return;
+      }
+      const tokenClient = window.google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: 'openid profile email',
+        callback: async (tokenResponse) => {
+          if (tokenResponse?.error) {
+            reject(new Error(tokenResponse.error));
+            return;
+          }
+          try {
+            const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+              headers: { Authorization: `Bearer ${tokenResponse.access_token}` }
+            });
+            const profile = await res.json();
+            if (profile?.email) {
+              resolve(profile);
+            } else {
+              reject(new Error('Profil Google tidak ditemukan'));
+            }
+          } catch (e) {
+            reject(e);
+          }
+        }
+      });
+      tokenClient.requestAccessToken({ prompt: 'select_account' });
+    });
+  }
+
+  async function triggerGoogleSignInFlow() {
+    const clientId = (el.googleClientIdInput.value.trim() || state.googleClientId || '').trim();
+    if (clientId) {
+      state.googleClientId = clientId;
+      persistSession();
+      initGoogleIdentity();
+
+      if (window.google?.accounts?.oauth2) {
+        try {
+          const profile = await openGoogleOAuthPopup(clientId);
+          completeGoogleLogin(profile);
+          return;
+        } catch (err) {
+          toast(`Google Login: ${err.message}`);
+          return;
+        }
+      }
+      if (window.google?.accounts?.id) {
         window.google.accounts.id.prompt();
         return;
-      } catch (_) {}
+      }
     }
 
-    // Interactive Google Account prompt fallback when OAuth Client ID is not configured yet
-    const existingEmail = state.googleUser?.email || el.googleEmailManual.value.trim() || '';
-    const entered = window.prompt('Masukkan Akun Google (Gmail) Anda untuk masuk & sinkronisasi:', existingEmail);
-    if (!entered) return;
-    const cleanEmail = entered.trim().toLowerCase();
-    if (!cleanEmail.includes('@')) {
-      toast('Masukkan alamat email Google yang valid.');
-      return;
-    }
-    const rawName = cleanEmail.split('@')[0].replace(/[._-]+/g, ' ');
-    const formattedName = rawName.replace(/\w/g, ch => ch.toUpperCase());
-    completeGoogleLogin({
-      name: formattedName,
-      email: cleanEmail
-    });
+    // Jika Client ID belum diisi, buka tab Akun agar user bisa mengisi Google OAuth Client ID resmi
+    toast('Masukkan Google OAuth Client ID terlebih dahulu untuk login popup Akun Google.');
+    switchDockTab('account');
+    el.googleClientIdInput.focus();
   }
 
   el.googleOauthTriggerBtn.addEventListener('click', triggerGoogleSignInFlow);
   el.accountGoogleLoginBtn.addEventListener('click', triggerGoogleSignInFlow);
 
-  el.loginForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const email = el.googleEmailManual.value.trim().toLowerCase();
-    if (!email || !email.includes('@')) {
-      toast('Masukkan alamat akun Google (Gmail) yang valid.');
-      return;
-    }
+  el.saveConfigBtn.addEventListener('click', async () => {
     state.googleClientId = el.googleClientIdInput.value.trim();
     state.apiKey = el.loginApikeyInput.value.trim() || DEFAULT_API_KEY;
-    const rawName = email.split('@')[0].replace(/[._-]+/g, ' ');
-    const formattedName = rawName.replace(/\w/g, ch => ch.toUpperCase());
-
-    completeGoogleLogin({ name: formattedName, email });
+    persistSession();
     initGoogleIdentity();
     await detectGateway();
     await Promise.all([loadBalance(), loadServices(), loadActiveOrders(), loadHistory()]);
+    toast('Konfigurasi ZyOTP disimpan.');
   });
 
   el.logoutBtn.addEventListener('click', () => {
     try {
       window.google?.accounts?.id?.disableAutoSelect();
+      if (state.googleUser?.email && window.google?.accounts?.id?.revoke) {
+        window.google.accounts.id.revoke(state.googleUser.email, () => {});
+      }
     } catch (_) {}
     state.loggedIn = false;
     persistSession();
     syncAuthUI();
-    toast('Akun Google berhasil log out. Saldo & riwayat tetap aman tersimpan.');
+    toast('Akun Google berhasil log out.');
   });
 
   // ========================================================================
@@ -463,12 +499,12 @@
     const unsignedPayload =
       `000201` +
       `010212` +
-      `26580014ID.CO.QRIS.WWW01189360091400000000010214NOMERIN-PAY0303UMI` +
+      `26580014ID.CO.QRIS.WWW01189360091400000000010214ZYOTP-PAY0303UMI` +
       `52045999` +
       `5303360` +
       `54${amtLen}${amtStr}` +
       `5802ID` +
-      `5911NOMERIN OTP` +
+      `5905ZYOTP` +
       `6008SEMARANG` +
       `62${addLen}${addData}` +
       `6304`;
@@ -503,7 +539,7 @@
       targetEl.appendChild(canvas);
     } else {
       const img = document.createElement('img');
-      img.alt = 'QRIS Nomerin';
+      img.alt = 'QRIS ZyOTP';
       img.src = `https://api.qrserver.com/v1/create-qr-code/?size=210x210&data=${encodeURIComponent(text)}`;
       targetEl.appendChild(img);
     }
@@ -520,7 +556,7 @@
   el.depositForm.addEventListener('submit', (e) => {
     e.preventDefault();
     if (!state.loggedIn) {
-      toast('Silakan login akun Google terlebih dahulu.');
+      toast('Silakan login Akun Google terlebih dahulu.');
       switchDockTab('account');
       return;
     }
@@ -531,7 +567,7 @@
       return;
     }
 
-    const invoice = `NMR${Date.now().toString().slice(-7)}`;
+    const invoice = `ZYP${Date.now().toString().slice(-7)}`;
     const payload = buildValidEmvQrisPayload(invoice, amount);
     const createdAt = new Date().toISOString();
 
@@ -558,7 +594,7 @@
       return;
     }
     const link = document.createElement('a');
-    link.download = `${state.currentQris?.invoice || 'QRIS-Nomerin'}.png`;
+    link.download = `${state.currentQris?.invoice || 'QRIS-ZyOTP'}.png`;
     link.href = canvas.toDataURL('image/png');
     link.click();
     toast('Gambar QRIS disimpan.');
@@ -610,7 +646,7 @@
   }
 
   // ========================================================================
-  // API CLIENT & NOMERIN ENDPOINTS
+  // API CLIENT & ENDPOINTS
   // ========================================================================
   async function apiRequest(path, options = {}) {
     const useDirect = state.resolvedMode === 'direct';
@@ -645,11 +681,15 @@
       return;
     }
     try {
-      const probe = await fetch('/api/balance');
-      if ((probe.headers.get('content-type') || '').includes('application/json')) {
-        state.resolvedMode = 'proxy';
-        el.gatewayStatusText.textContent = 'Server Proxy (/api)';
-        return;
+      const probe = await fetch('/api/balance', { cache: 'no-store' });
+      const ct = probe.headers.get('content-type') || '';
+      if (ct.includes('application/json')) {
+        const body = await probe.clone().json().catch(() => null);
+        if (body && body.success !== false) {
+          state.resolvedMode = 'proxy';
+          el.gatewayStatusText.textContent = 'Vercel Proxy (/api)';
+          return;
+        }
       }
     } catch (_) {}
     state.resolvedMode = 'direct';
@@ -826,14 +866,14 @@
   el.orderForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!state.loggedIn) {
-      toast('Silakan login akun Google terlebih dahulu sebelum membeli nomor.');
+      toast('Silakan login Akun Google terlebih dahulu sebelum membeli nomor.');
       switchDockTab('account');
       return;
     }
     if (!state.selectedService || !state.selectedCountry || !state.selectedOffer) return;
 
     el.submitOrderBtn.disabled = true;
-    const extId = el.externalIdInput.value.trim() || `g-${Date.now()}`;
+    const extId = el.externalIdInput.value.trim() || `zy-${Date.now()}`;
     const idemKey = `idem-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
     try {
@@ -1032,7 +1072,7 @@
   el.saldoPillBtn.addEventListener('click', () => loadBalance(true));
   el.syncBothBtn.addEventListener('click', async () => {
     await loadBalance(true);
-    toast('Saldo akun Google & Nomerin disinkronkan.');
+    toast('Saldo Akun Google & ZyOTP disinkronkan.');
   });
 
   el.serviceSearch.addEventListener('input', renderServices);
@@ -1079,7 +1119,6 @@
   }
 
   (async function init() {
-    if (state.googleUser?.email) el.googleEmailManual.value = state.googleUser.email;
     if (state.googleClientId) el.googleClientIdInput.value = state.googleClientId;
     el.loginApikeyInput.value = state.apiKey;
 
