@@ -1,9 +1,5 @@
 {
-  "name": "zyotp-ios-liquid-glass",
-  "version": "4.0.0",
-  "main": "server.js",
-  "scripts": {
-    "start": "node server.js",
-    "build": "echo 'Ready'"
-  }
+  "name": "zyotp-vercel",
+  "version": "6.0.0",
+  "private": true
 }
