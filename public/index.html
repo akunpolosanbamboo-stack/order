@@ -2,26 +2,83 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>ZyOTP — FAST OTP</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>ZyOTP — iOS Liquid Glass OTP</title>
   <link rel="stylesheet" href="styles.css" />
-  <!-- Lenis Smooth Scroll, GSAP, Motion One, Real QR Code Generator & Google Identity Services -->
-  <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.min.js" defer></script>
+  <!-- GSAP, Motion One, Real QR Code Generator & Google Identity Services -->
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/motion@11.11.13/dist/motion.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
-  <!-- Ambient Monochrome Floating Liquid Orbs -->
+  <!-- Ambient Monochrome Floating Liquid Orbs (GPU Optimized) -->
   <div class="ambient-layer" aria-hidden="true">
     <div class="liquid-orb orb-alpha"></div>
     <div class="liquid-orb orb-beta"></div>
-    <div class="liquid-orb orb-gamma"></div>
   </div>
 
   <!-- Dynamic Island Toast Stack -->
   <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <!-- NOMERIN-STYLE GOOGLE OAUTH MODAL SHEET (Appears when Login button is tapped) -->
+  <div id="google-auth-modal" class="auth-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+    <div class="auth-modal-sheet">
+      <div class="modal-grabber"></div>
+      <div class="modal-top-bar">
+        <span class="pill-tag">ZyOTP • Google Auth</span>
+        <button type="button" class="modal-close-pill" id="close-auth-modal-btn" aria-label="Tutup">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-hero-center">
+        <div class="modal-google-badge">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M21.35 11.1H12v2.98h5.35c-.23 1.48-1.74 4.34-5.35 4.34-3.22 0-5.85-2.67-5.85-5.92s2.63-5.92 5.85-5.92c1.83 0 3.06.78 3.76 1.45l2.56-2.47C16.68 3.98 14.56 3 12 3 7.03 3 3 7.03 3 12s4.03 9 9 9c5.19 0 8.64-3.65 8.64-8.79 0-.59-.06-1.04-.14-1.46z"/>
+          </svg>
+        </div>
+        <h3 id="auth-modal-title">Masuk ke ZyOTP</h3>
+        <p>Otentikasi Akun Google Anda agar saldo, riwayat QRIS, dan sesi tersimpan otomatis.</p>
+      </div>
+
+      <!-- Previously Authenticated Google Accounts on this device -->
+      <div id="saved-accounts-section" class="hidden">
+        <div class="field-label-row" style="margin-bottom:6px;">
+          <span class="meta-hint">Akun Google Tersimpan</span>
+        </div>
+        <div id="saved-accounts-list" class="saved-accounts-list"></div>
+      </div>
+
+      <!-- Direct Redirect to accounts.google.com Account Chooser (like Nomerin) -->
+      <div class="form-stack">
+        <div id="g_id_signin_modal_slot" style="display:flex;justify-content:center;"></div>
+
+        <button type="button" class="spring-btn primary-btn full-width" id="modal-google-oauth-btn">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M21.35 11.1H12v2.98h5.35c-.23 1.48-1.74 4.34-5.35 4.34-3.22 0-5.85-2.67-5.85-5.92s2.63-5.92 5.85-5.92c1.83 0 3.06.78 3.76 1.45l2.56-2.47C16.68 3.98 14.56 3 12 3 7.03 3 3 7.03 3 12s4.03 9 9 9c5.19 0 8.64-3.65 8.64-8.79 0-.59-.06-1.04-.14-1.46z"/>
+          </svg>
+          <span>Pilih Akun Google (accounts.google.com)</span>
+        </button>
+
+        <div id="oauth-setup-box" class="field-group hidden">
+          <div class="field-label-row">
+            <label for="modal-client-id-input">Google OAuth Client ID</label>
+            <span class="meta-hint">Wajib untuk accounts.google.com</span>
+          </div>
+          <div class="inline-pill-row">
+            <div class="pill-input-wrap grow-1">
+              <input type="text" id="modal-client-id-input" placeholder="xxxxx.apps.googleusercontent.com" />
+            </div>
+            <button type="button" class="spring-btn ghost-btn" id="modal-save-client-btn">Lanjut</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Main Single-Column iOS Shell -->
   <main class="ios-shell">
@@ -30,51 +87,40 @@
     <header class="glass-capsule top-header gsap-stagger">
       <div class="brand-cluster">
         <div class="brand-squircle" id="header-avatar-box">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
             <rect x="6" y="2" width="12" height="20" rx="4"></rect>
             <line x1="12" y1="18" x2="12.01" y2="18"></line>
           </svg>
         </div>
         <div class="brand-titles">
           <h1>ZyOTP</h1>
-          <span id="session-user-badge">Login Akun Google</span>
+          <span id="session-user-badge">Belum Login</span>
         </div>
       </div>
 
-      <button type="button" class="saldo-pill" id="saldo-pill-btn" title="Klik untuk menyegarkan saldo">
-        <span class="saldo-dot" id="saldo-dot"></span>
-        <div class="saldo-text-col">
-          <span class="saldo-caption">Saldo</span>
-          <strong class="saldo-amount" id="saldo-amount">Rp —</strong>
-        </div>
-        <svg class="refresh-svg" id="refresh-saldo-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="23 4 23 10 17 10"></polyline>
-          <polyline points="1 20 1 14 7 14"></polyline>
-          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-        </svg>
-      </button>
-    </header>
-
-    <!-- Google OAuth Sign-In Gate Banner when Logged Out -->
-    <section id="auth-gate-banner" class="glass-squircle-card gsap-stagger">
-      <div class="panel-head">
-        <div>
-          <h2>Masuk dengan Akun Google</h2>
-          <p>Autentikasi langsung lewat popup/login resmi Akun Google Anda (bukan ketik email manual).</p>
-        </div>
-        <span class="pill-tag">Google OAuth</span>
-      </div>
-
-      <div class="google-auth-actions">
-        <div id="g_id_signin_container" class="google-btn-slot"></div>
-        <button type="button" class="spring-btn primary-btn full-width" id="google-oauth-trigger-btn">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+      <div class="header-right-pills">
+        <!-- Nomerin-style Login Trigger Pill -->
+        <button type="button" class="header-login-pill" id="header-open-login-btn">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
             <path d="M21.35 11.1H12v2.98h5.35c-.23 1.48-1.74 4.34-5.35 4.34-3.22 0-5.85-2.67-5.85-5.92s2.63-5.92 5.85-5.92c1.83 0 3.06.78 3.76 1.45l2.56-2.47C16.68 3.98 14.56 3 12 3 7.03 3 3 7.03 3 12s4.03 9 9 9c5.19 0 8.64-3.65 8.64-8.79 0-.59-.06-1.04-.14-1.46z"/>
           </svg>
-          <span>Login dengan Akun Google</span>
+          <span>Login</span>
+        </button>
+
+        <button type="button" class="saldo-pill" id="saldo-pill-btn" title="Klik untuk menyegarkan saldo">
+          <span class="saldo-dot" id="saldo-dot"></span>
+          <div class="saldo-text-col">
+            <span class="saldo-caption">Saldo</span>
+            <strong class="saldo-amount" id="saldo-amount">Rp —</strong>
+          </div>
+          <svg class="refresh-svg" id="refresh-saldo-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <polyline points="1 20 1 14 7 14"></polyline>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+          </svg>
         </button>
       </div>
-    </section>
+    </header>
 
     <!-- TAB 1: ORDER NOMOR OTP -->
     <section id="view-order" class="tab-panel active">
@@ -212,14 +258,15 @@
           <div class="field-group">
             <div class="field-label-row">
               <label for="deposit-amount-input">Nominal Deposit Custom (IDR)</label>
-              <span class="meta-hint">Min. Rp 5.000</span>
+              <span class="meta-hint">Min. Rp 1.000</span>
             </div>
             <div class="pill-input-wrap">
               <span class="currency-prefix">Rp</span>
-              <input type="number" id="deposit-amount-input" min="5000" step="100" value="25000" placeholder="Masukkan nominal deposit..." required />
+              <input type="number" id="deposit-amount-input" min="1000" step="100" value="25000" placeholder="Masukkan nominal deposit..." required />
             </div>
 
             <div class="preset-pill-row" id="deposit-presets">
+              <button type="button" class="preset-pill" data-amount="1000">Rp 1.000</button>
               <button type="button" class="preset-pill" data-amount="10000">Rp 10.000</button>
               <button type="button" class="preset-pill active" data-amount="25000">Rp 25.000</button>
               <button type="button" class="preset-pill" data-amount="50000">Rp 50.000</button>
@@ -314,7 +361,7 @@
         <div class="panel-head">
           <div>
             <h2>Akun Google &amp; Sesi</h2>
-            <p>Masuk menggunakan Akun Google resmi agar saldo, riwayat QRIS, dan sesi tetap tersimpan.</p>
+            <p>Otentikasi Akun Google agar saldo, riwayat QRIS, dan sesi tetap tersimpan.</p>
           </div>
           <span class="pill-tag" id="auth-state-pill">Belum Login</span>
         </div>
@@ -344,18 +391,13 @@
           </div>
         </div>
 
-        <!-- Google OAuth Sign-In Controls (No manual email typing required) -->
         <div class="form-stack">
-          <div class="field-group">
-            <label>Autentikasi Akun Google</label>
-            <div id="g_id_signin_account_container" class="google-btn-slot"></div>
-            <button type="button" class="spring-btn primary-btn full-width" id="account-google-login-btn">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M21.35 11.1H12v2.98h5.35c-.23 1.48-1.74 4.34-5.35 4.34-3.22 0-5.85-2.67-5.85-5.92s2.63-5.92 5.85-5.92c1.83 0 3.06.78 3.76 1.45l2.56-2.47C16.68 3.98 14.56 3 12 3 7.03 3 3 7.03 3 12s4.03 9 9 9c5.19 0 8.64-3.65 8.64-8.79 0-.59-.06-1.04-.14-1.46z"/>
-              </svg>
-              <span>Login dengan Akun Google</span>
-            </button>
-          </div>
+          <button type="button" class="spring-btn primary-btn full-width" id="account-open-modal-btn">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M21.35 11.1H12v2.98h5.35c-.23 1.48-1.74 4.34-5.35 4.34-3.22 0-5.85-2.67-5.85-5.92s2.63-5.92 5.85-5.92c1.83 0 3.06.78 3.76 1.45l2.56-2.47C16.68 3.98 14.56 3 12 3 7.03 3 3 7.03 3 12s4.03 9 9 9c5.19 0 8.64-3.65 8.64-8.79 0-.59-.06-1.04-.14-1.46z"/>
+            </svg>
+            <span>Buka Autentikasi Akun Google</span>
+          </button>
 
           <div class="field-group">
             <label for="google-client-id-input">Google OAuth Client ID (Opsional)</label>
